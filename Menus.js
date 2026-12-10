@@ -25,7 +25,8 @@ const menuConfig = [
     subItems: [
       { href: "ManttoIssues.html", icon: "fa-solid fa-screwdriver-wrench", label: "Maintenance Issues" },
       { href: "md.html", icon: "fa-solid fa-file-lines", label: "MD Machine" },
-      { href: "tciclo.html", icon: "fa-solid fa-file-lines", label: "TC Rough Cut" }
+      { href: "tciclo.html", icon: "fa-solid fa-file-lines", label: "TC Rough Cut" },
+      { href: "Downtime.html", icon: "fa-solid fa-clock-rotate-left", label: "DownTime" }
     ]
   },
   {
