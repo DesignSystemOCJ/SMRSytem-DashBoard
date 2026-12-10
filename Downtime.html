@@ -1,0 +1,3722 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Downtime RC</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+    <style>
+        :root {
+            --bg-body: #f8fafc;
+            --card-bg: #ffffff;
+            --card-border: #e2e8f0;
+            --primary: #0284c7;
+            --primary-light: #e0f2fe;
+            --primary-hover: #0369a1;
+            --accent-green: #10b981;
+            --accent-green-bg: #ecfdf5;
+            --accent-red: #ef4444;
+            --accent-red-hover: #dc2626;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --input-bg: #ffffff;
+            --input-border: #cbd5e1;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            margin: 0;
+            padding: 24px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1500px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        h1 {
+            font-size: 1.6rem;
+            font-weight: 800;
+            margin: 0;
+            color: var(--text-main);
+            letter-spacing: -0.02em;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+        }
+
+        .card-title {
+            margin: 0 0 16px 0;
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card-title::before {
+            content: '';
+            display: inline-block;
+            width: 4px;
+            height: 16px;
+            background: var(--primary);
+            border-radius: 2px;
+        }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+        }
+
+        .kpi-card {
+            background: #ffffff;
+            border: 1px solid var(--card-border);
+            border-radius: 10px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .kpi-card.highlight {
+            background: var(--primary-light);
+            border-color: #bae6fd;
+        }
+
+        .kpi-title {
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            letter-spacing: 0.05em;
+        }
+
+        .kpi-value {
+            font-size: 1.6rem;
+            font-weight: 800;
+            color: var(--text-main);
+        }
+
+        .kpi-card.highlight .kpi-value {
+            color: var(--primary-hover);
+        }
+
+        .grid-form {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 16px;
+        }
+
+        .tm-split-layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1.8fr) minmax(240px, 1fr);
+            gap: 20px;
+            align-items: start;
+        }
+
+        .tm-left-col {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        .tm-side-kpis {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(120px, 1fr));
+            gap: 12px;
+            background: #f8fafc;
+            border: 1px solid var(--card-border);
+            border-radius: 10px;
+            padding: 14px;
+        }
+
+        @media (max-width: 960px) {
+            .tm-split-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        label {
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+
+        input, select, button {
+            padding: 9px 12px;
+            background-color: var(--input-bg);
+            border: 1px solid var(--input-border);
+            border-radius: 6px;
+            font-size: 0.875rem;
+            color: var(--text-main);
+            width: 100%;
+            transition: all 0.2s ease;
+            font-family: inherit;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
+        }
+
+        input[readonly] {
+            background-color: #f1f5f9;
+            color: #475569;
+            font-weight: 600;
+        }
+
+        .btn {
+            cursor: pointer;
+            background: var(--primary);
+            color: #ffffff;
+            border: none;
+            font-weight: 700;
+            border-radius: 6px;
+            transition: background 0.2s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+
+        .btn:hover {
+            background: var(--primary-hover);
+        }
+
+        .btn-secondary {
+            background: #f1f5f9;
+            color: var(--text-main);
+            border: 1px solid var(--input-border);
+        }
+
+        .btn-secondary:hover {
+            background: #e2e8f0;
+        }
+
+        .btn-danger {
+            background: var(--accent-red);
+            color: white;
+            border: none;
+            padding: 5px;
+            width: 28px;
+            height: 28px;
+            font-size: 0.85rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+        }
+
+        .btn-danger:hover {
+            background: var(--accent-red-hover);
+        }
+
+        .btn-excel {
+            background: #107c41;
+            color: #ffffff;
+            border: none;
+            font-weight: 700;
+            border-radius: 6px;
+            padding: 6px 12px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: background 0.2s ease;
+            text-transform: none;
+            width: auto;
+        }
+
+        .btn-excel:hover {
+            background: #0b5c30;
+        }
+
+        .btn-seleccionar-reg {
+            background: #f1f5f9;
+            color: var(--text-main);
+            border: 1px solid var(--input-border);
+            font-weight: 700;
+            border-radius: 6px;
+            padding: 6px 12px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s ease;
+            text-transform: none;
+            width: auto;
+        }
+
+        .btn-seleccionar-reg:hover {
+            background: #e2e8f0;
+        }
+
+        .btn-seleccionar-reg.activo {
+            background: var(--primary-light);
+            border-color: var(--primary);
+            color: var(--primary-hover);
+        }
+
+        .btn-seleccionar-reg.eliminar-modo {
+            background: var(--accent-red);
+            border-color: var(--accent-red);
+            color: #ffffff;
+        }
+
+        .btn-seleccionar-reg.eliminar-modo:hover {
+            background: var(--accent-red-hover);
+        }
+
+        .table-responsive {
+            overflow-x: auto;
+            border: 1px solid var(--card-border);
+            border-radius: 8px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.825rem;
+            background: #ffffff;
+            text-align: left;
+        }
+
+        th, td {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--card-border);
+            white-space: nowrap;
+        }
+
+        th {
+            background-color: #f8fafc;
+            color: var(--text-muted);
+            font-weight: 700;
+            text-transform: uppercase;
+            font-size: 0.7rem;
+            letter-spacing: 0.05em;
+        }
+
+        tbody tr:hover {
+            background-color: #f1f5f9;
+        }
+
+        #tablaRegistros tbody tr.fila-seleccionable {
+            user-select: none;
+        }
+
+        #tablaRegistros tbody tr.fila-seleccionada,
+        #tablaRegistros tbody tr.fila-seleccionada:hover {
+            background-color: #fee2e2;
+        }
+
+        #tablaRegistros tbody tr.fila-seleccionada td:first-child {
+            box-shadow: inset 4px 0 0 var(--accent-red);
+            font-weight: 700;
+            color: var(--accent-red-hover);
+        }
+
+        /* Celdas editables con doble clic en tabla de paros */
+        #tablaParosTemporales td.editable-cell {
+            cursor: pointer;
+            position: relative;
+        }
+
+        #tablaParosTemporales td.editable-cell:hover {
+            background-color: #e0f2fe;
+        }
+
+        .inline-edit-input {
+            padding: 4px 8px;
+            font-size: 0.825rem;
+            border: 1px solid var(--primary);
+            border-radius: 4px;
+            background: #ffffff;
+            color: var(--text-main);
+            width: 100%;
+            min-width: 90px;
+        }
+
+        .tag-oee {
+            font-weight: 800;
+            color: var(--primary);
+        }
+
+        #tablaRegistros th, 
+        #tablaRegistros td {
+            text-align: center;
+            vertical-align: middle;
+        }
+
+        .codigo-row-controls {
+            display: flex;
+            align-items: stretch;
+            gap: 8px;
+        }
+
+        .codigo-input-wrapper {
+            display: flex;
+            align-items: center;
+            flex: 1;
+            border: 1px solid var(--input-border);
+            border-radius: 6px;
+            background: var(--input-bg);
+            overflow: hidden;
+            transition: all 0.2s ease;
+        }
+
+        .codigo-input-wrapper.valid {
+            border-color: var(--accent-green);
+            background-color: var(--accent-green-bg);
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
+        }
+
+        .codigo-input-wrapper.invalid {
+            border-color: var(--accent-red);
+            background-color: #fef2f2;
+            box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15);
+        }
+
+        .btn-lupa-paro {
+            width: auto;
+            flex-shrink: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 12px;
+            background: #f8fafc;
+            border: 1px solid var(--input-border);
+            border-radius: 6px;
+            color: var(--text-main);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-lupa-paro:hover {
+            background: var(--primary-light);
+            border-color: var(--primary);
+            color: var(--primary-hover);
+        }
+
+        .calc-modal {
+            display: none;
+            position: absolute;
+            top: calc(100% + 4px);
+            right: 0;
+            width: 220px;
+            background: #ffffff;
+            border: 1px solid var(--card-border);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            border-radius: 8px;
+            padding: 10px;
+            z-index: 1100;
+            outline: none;
+        }
+
+        .calc-display {
+            width: 100%;
+            height: 36px;
+            background: #f1f5f9;
+            border: 1px solid var(--input-border);
+            border-radius: 4px;
+            text-align: right;
+            padding: 0 8px;
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-bottom: 8px;
+        }
+
+        .calc-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+        }
+
+        .calc-btn {
+            padding: 8px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            background: #f8fafc;
+            border: 1px solid var(--input-border);
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.1s ease;
+            touch-action: manipulation;
+        }
+
+        .calc-btn:hover {
+            background: #e2e8f0;
+        }
+
+        .calc-btn:active {
+            background: #cbd5e1;
+        }
+
+        .calc-btn.op {
+            background: var(--primary-light);
+            color: var(--primary-hover);
+            font-weight: 700;
+        }
+
+        .calc-btn.op:hover {
+            background: #bae6fd;
+        }
+
+        .calc-btn.action {
+            background: var(--accent-red);
+            color: white;
+            font-weight: 700;
+        }
+
+        .calc-btn.action:hover {
+            background: #dc2626;
+        }
+
+        .calc-btn.ok {
+            background: var(--accent-green);
+            color: white;
+            font-weight: 700;
+            grid-column: span 2;
+        }
+
+        .calc-btn.ok:hover {
+            background: #059669;
+        }
+
+        /* SECCIÓN INTEGRADA EN PÁGINA: DOWN TIME POR CELDA */
+        .dt-inline-section {
+            display: none;
+        }
+
+        .dt-inline-section.open {
+            display: block;
+        }
+
+        .dt-section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .dt-close-btn {
+            background: transparent;
+            border: none;
+            width: auto;
+            padding: 4px 10px;
+            font-size: 1.25rem;
+            line-height: 1;
+            color: var(--text-muted);
+            cursor: pointer;
+            border-radius: 6px;
+        }
+
+        .dt-close-btn:hover {
+            background: #e2e8f0;
+            color: var(--text-main);
+        }
+
+        .dt-inline-body {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .dt-filters-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 12px;
+            align-items: end;
+            background: #f8fafc;
+            padding: 14px;
+            border-radius: 8px;
+            border: 1px solid var(--card-border);
+        }
+
+        .dt-summary-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .dt-total-badge {
+            background: var(--primary-light);
+            color: var(--primary-hover);
+            font-weight: 800;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+        }
+
+        .dt-content-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+            gap: 16px;
+            align-items: stretch;
+        }
+
+        .dt-chart-card {
+            background: #ffffff;
+            border: 1px solid var(--card-border);
+            border-radius: 8px;
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+            min-height: 290px;
+        }
+
+        .dt-chart-title {
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+        }
+
+        .dt-chart-wrapper {
+            position: relative;
+            flex: 1;
+            min-height: 240px;
+            width: 100%;
+        }
+
+        .dt-chart-empty {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 0.825rem;
+            padding: 16px;
+        }
+
+        @media (max-width: 860px) {
+            .dt-content-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        #tablaDownTimeCelda th,
+        #tablaDownTimeCelda td {
+            text-align: left;
+            vertical-align: middle;
+        }
+
+        #tablaDownTimeCelda td.num-col,
+        #tablaDownTimeCelda th.num-col,
+        #tablaReporteDtModal td.num-col,
+        #tablaReporteDtModal th.num-col {
+            text-align: right;
+        }
+
+        .dt-report-modal-box {
+            background: #ffffff;
+            border: 1px solid var(--card-border);
+            border-radius: 14px;
+            width: 100%;
+            max-width: 1120px;
+            max-height: 90vh;
+            box-shadow: 0 24px 50px rgba(15, 23, 42, 0.25);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            animation: modalPopIn 0.16s ease-out;
+        }
+
+        .dt-report-modal-body {
+            padding: 18px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            overflow-y: auto;
+        }
+
+        .dt-report-filters {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+            gap: 12px;
+            align-items: end;
+            background: #f8fafc;
+            border: 1px solid var(--card-border);
+            border-radius: 10px;
+            padding: 14px;
+        }
+
+        .dt-multi-dropdown {
+            position: relative;
+        }
+
+        .dt-multi-trigger {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            background: #ffffff;
+            border: 1px solid var(--input-border);
+            border-radius: 6px;
+            padding: 9px 10px;
+            font-size: 0.825rem;
+            font-weight: 600;
+            color: var(--text-main);
+            cursor: pointer;
+            text-align: left;
+            width: 100%;
+        }
+
+        .dt-multi-trigger:hover {
+            border-color: var(--primary);
+        }
+
+        .dt-multi-trigger-text {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .dt-multi-menu {
+            display: none;
+            position: absolute;
+            top: calc(100% + 4px);
+            left: 0;
+            min-width: 240px;
+            width: 100%;
+            background: #ffffff;
+            border: 1px solid var(--card-border);
+            border-radius: 8px;
+            box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
+            padding: 8px;
+            z-index: 2600;
+        }
+
+        .dt-multi-menu.open {
+            display: block;
+        }
+
+        .dt-multi-search {
+            padding: 6px 8px;
+            font-size: 0.8rem;
+            margin-bottom: 6px;
+        }
+
+        .dt-multi-actions {
+            display: flex;
+            justify-content: space-between;
+            gap: 6px;
+            margin-bottom: 6px;
+        }
+
+        .dt-multi-actions button {
+            padding: 4px 8px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            border-radius: 4px;
+            background: #f1f5f9;
+            border: 1px solid var(--input-border);
+            cursor: pointer;
+            width: auto;
+        }
+
+        .dt-multi-actions button:hover {
+            background: #e2e8f0;
+        }
+
+        .dt-multi-list {
+            max-height: 190px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .dt-multi-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 5px 6px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: var(--text-main);
+            text-transform: none;
+            letter-spacing: 0;
+        }
+
+        .dt-multi-item:hover {
+            background: #f1f5f9;
+        }
+
+        .dt-multi-item input[type="checkbox"] {
+            width: auto;
+            margin: 0;
+            cursor: pointer;
+        }
+
+        .dt-report-table-wrap {
+            max-height: 360px;
+            overflow: auto;
+            border: 1px solid var(--card-border);
+            border-radius: 8px;
+        }
+
+        /* MODAL PROPIO DE CONFIRMACIÓN DE GUARDADO */
+        .confirm-modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.58);
+            backdrop-filter: blur(2px);
+            z-index: 2500;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .confirm-modal-backdrop.open {
+            display: flex;
+        }
+
+        .confirm-modal-box {
+            background: #ffffff;
+            border: 1px solid var(--card-border);
+            border-radius: 14px;
+            width: 100%;
+            max-width: 440px;
+            box-shadow: 0 24px 50px rgba(15, 23, 42, 0.24);
+            overflow: hidden;
+            animation: modalPopIn 0.16s ease-out;
+        }
+
+        @keyframes modalPopIn {
+            from {
+                opacity: 0;
+                transform: translateY(8px) scale(0.98);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .confirm-modal-header {
+            padding: 18px 20px 12px 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .confirm-modal-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: var(--primary-light);
+            color: var(--primary-hover);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 1.05rem;
+            flex-shrink: 0;
+        }
+
+        .confirm-modal-title {
+            margin: 0;
+            font-size: 1.05rem;
+            font-weight: 800;
+            color: var(--text-main);
+        }
+
+        .confirm-modal-subtitle {
+            margin: 2px 0 0 0;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        .confirm-modal-body {
+            padding: 16px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .confirm-summary-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            background: #f8fafc;
+            border: 1px solid var(--card-border);
+            border-radius: 10px;
+            padding: 12px;
+        }
+
+        .confirm-summary-item {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .confirm-summary-label {
+            font-size: 0.68rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            letter-spacing: 0.04em;
+        }
+
+        .confirm-summary-val {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .confirm-summary-val.highlight {
+            color: var(--primary-hover);
+        }
+
+        .confirm-modal-footer {
+            padding: 14px 20px;
+            background: #f8fafc;
+            border-top: 1px solid var(--card-border);
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        .btn-cancel-modal {
+            width: auto;
+            padding: 9px 18px;
+            background: #ffffff;
+            color: var(--text-main);
+            border: 1px solid var(--input-border);
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .btn-cancel-modal:hover {
+            background: #f1f5f9;
+            border-color: #94a3b8;
+        }
+
+        .btn-ok-modal {
+            width: auto;
+            padding: 9px 22px;
+            background: var(--primary);
+            color: #ffffff;
+            border: none;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 0.85rem;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+            transition: all 0.15s ease;
+        }
+
+        .btn-ok-modal:hover {
+            background: var(--primary-hover);
+        }
+
+        .custom-toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: #0f172a;
+            color: #ffffff;
+            border-left: 4px solid var(--accent-green);
+            padding: 12px 18px;
+            border-radius: 10px;
+            box-shadow: 0 14px 30px rgba(15, 23, 42, 0.22);
+            font-size: 0.875rem;
+            font-weight: 600;
+            z-index: 3000;
+            opacity: 0;
+            transform: translateY(12px);
+            pointer-events: none;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+        }
+
+        .custom-toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .custom-toast.error {
+            border-left-color: var(--accent-red);
+        }
+
+        #contenidoPrincipalOee {
+            display: none;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        #contenidoPrincipalOee.visible {
+            display: flex;
+        }
+
+        .auth-dt-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.58);
+            backdrop-filter: blur(2px);
+            z-index: 2550;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .auth-dt-backdrop.open {
+            display: flex;
+        }
+
+        .auth-dt-box {
+            background: #ffffff;
+            border: 1px solid var(--card-border);
+            border-radius: 14px;
+            padding: 20px;
+            box-shadow: 0 24px 50px rgba(15, 23, 42, 0.24);
+            width: 100%;
+            max-width: 400px;
+            animation: modalPopIn 0.16s ease-out;
+        }
+
+        .auth-dt-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .auth-dt-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-top: 8px;
+        }
+
+        .auth-dt-error {
+            display: none;
+            margin-top: 8px;
+            color: var(--accent-red);
+            font-size: 0.825rem;
+            font-weight: 700;
+        }
+
+        .auth-dt-error.visible {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>Down Time RC</h1>
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <button type="button" id="btnCeldas" class="btn btn-secondary" onclick="alternarSeccionDownTimeCelda()" style="width: auto; padding: 9px 14px; text-transform: none; font-weight: 700;">
+                Celdas
+            </button>
+            <button type="button" id="btnCaptureDt" class="btn btn-secondary" onclick="alternarCapturaDt()" style="width: auto; padding: 9px 14px; text-transform: none; font-weight: 700;">
+                Capture DT
+            </button>
+            <label for="filtroMes" style="margin:0;">Ver Mes:</label>
+            <input type="month" id="filtroMes" onchange="cargarDatosMes()" style="width: auto;">
+        </div>
+    </div>
+
+    <div id="seccionDownTimeCelda" class="card dt-inline-section open">
+        <div class="dt-section-header">
+            <div class="card-title" style="margin: 0;">Down Time por Celda</div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <button type="button" class="btn-excel" onclick="abrirModalReporteDownTime()" title="Abrir tabla de reportes de Down Time con filtros y exportar a Excel" aria-label="Abrir reporte de Down Time en Excel">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <path d="M14 2H6C4.89 2 4 2.89 4 4V20C4 21.11 4.89 22 6 22H18C19.11 22 20 21.11 20 20V8L14 2Z" fill="#0B5C30"/>
+                        <path d="M13 3.5V9H18.5L13 3.5Z" fill="#A0E0B8"/>
+                        <path d="M8.5 12L10.3 15L8.5 18H10L11.1 16.1L12.2 18H13.7L11.9 15L13.7 12H12.2L11.1 13.9L10 12H8.5Z" fill="#FFFFFF"/>
+                    </svg>
+                    Excel
+                </button>
+                <button type="button" class="dt-close-btn" onclick="cerrarSeccionDownTimeCelda()" title="Cerrar">&times;</button>
+            </div>
+        </div>
+        <div class="dt-inline-body">
+            <div class="dt-filters-grid">
+                <div class="form-group">
+                    <label for="dtFiltroFecha">Fecha</label>
+                    <input type="date" id="dtFiltroFecha" onchange="alCambiarFechaDownTimeCelda()">
+                </div>
+                <div class="form-group">
+                    <label for="dtFiltroTurno">Turno</label>
+                    <select id="dtFiltroTurno" onchange="alCambiarTurnoDownTimeCelda()">
+                        <option value="TODOS">Todos</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="dtFiltroCelda">Celda</label>
+                    <select id="dtFiltroCelda" onchange="consultarDownTimeCelda()">
+                        <option value="">Seleccionar Celda...</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <button type="button" class="btn" onclick="consultarDownTimeCelda()" title="Buscar" aria-label="Buscar" style="display: inline-flex; align-items: center; justify-content: center;">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="7" cy="14" r="4"></circle>
+                            <circle cx="17" cy="14" r="4"></circle>
+                            <path d="M11 14h2"></path>
+                            <path d="M5 10l1.5-4h2"></path>
+                            <path d="M19 10l-1.5-4h-2"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <div class="dt-summary-bar">
+                <span id="dtEstadoConsulta"> </span>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <span class="dt-total-badge" id="dtTotalMinutos">Total: 0 min</span>
+                    <button type="button" class="btn-excel" onclick="exportarDownTimeCeldaExcel()" title="Exportar detalle a Excel">
+                        Excel
+                    </button>
+                </div>
+            </div>
+
+            <div class="dt-content-grid">
+                <div class="table-responsive">
+                    <table id="tablaDownTimeCelda">
+                        <thead>
+                            <tr>
+                                <th>CODE</th>
+                                <th>DESCRIPTION</th>
+                                <th class="num-col">TIME</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tablaDownTimeCeldaBody">
+                            <tr>
+                                <td colspan="3" style="text-align: center; color: var(--text-muted); padding: 20px;">
+                                     
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="dt-chart-card">
+                    <div class="dt-chart-title">Minutos por Código de Paro</div>
+                    <div class="dt-chart-wrapper">
+                        <canvas id="graficaDownTimeCelda"></canvas>
+                        <div id="dtChartEmpty" class="dt-chart-empty">
+                            
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="contenidoPrincipalOee">
+       
+        <div class="kpi-grid">
+            <div class="kpi-card highlight">
+                <span class="kpi-title">OEE Promedio Mes</span>
+                <span class="kpi-value" id="kpiOee">0.0%</span>
+            </div>
+            <div class="kpi-card">
+                <span class="kpi-title">Disponibilidad (Availability)</span>
+                <span class="kpi-value" id="kpiAvail">0.0%</span>
+            </div>
+            <div class="kpi-card">
+                <span class="kpi-title">Rendimiento (Performance)</span>
+                <span class="kpi-value" id="kpiPerf">0.0%</span>
+            </div>
+            <div class="kpi-card">
+                <span class="kpi-title">Calidad (Quality)</span>
+                <span class="kpi-value" id="kpiQual">0.0%</span>
+            </div>
+        </div>
+
+      
+        <form id="oeeForm" onsubmit="guardarRegistro(event)" class="card">
+            <div class="card-title">Captura de Producción</div>
+            
+            <div id="gridCapturaProduccion" class="grid-form">
+                <div class="form-group">
+                    <label for="fecha">Date</label>
+                    <input type="date" id="fecha" required>
+                </div>
+                <div class="form-group">
+                    <label for="shift">Shift</label>
+                    <select id="shift" required>
+                        <option value="">Seleccionar...</option>
+                        <option value="A">A</option>
+                        <option value="B">B</option>
+                        <option value="C">C</option>
+                        <option value="D">D</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="cell">Cell</label>
+                    <select id="cell" required>
+                        <option value="">Cargando celdas...</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="model">Model</label>
+                    <input type="text" id="model" placeholder="Ej. MOD-101" required>
+                </div>
+                <div class="form-group">
+                    <label for="maquinado">Total pieces(Piezas)</label>
+                    <input type="number" id="maquinado" min="0" value="0" oninput="calcularCalculadosFormulario()" required>
+                </div>
+                <div class="form-group">
+                    <label for="scrap">Scrap (Piezas)</label>
+                    <input type="number" id="scrap" min="0" value="0" oninput="calcularCalculadosFormulario()" required>
+                </div>
+                <div class="form-group">
+                    <label for="totalOk">Good</label>
+                    <input type="number" id="totalOk" value="0" tabindex="-1" readonly>
+                </div>
+                <div class="form-group">
+                    <label for="tiempoCiclo">Cycle Time (Seg)</label>
+                    <input type="number" step="0.01" id="tiempoCiclo" value="48" oninput="calcularCalculadosFormulario()" required>
+                </div>
+            </div>
+
+            <hr style="margin: 20px 0; border: none; border-top: 1px solid var(--card-border);">
+
+      
+            <div class="card-title">Tiempos Muertos</div>
+
+            <div class="tm-split-layout">
+                <div class="tm-left-col">
+                    <div class="grid-form" style="align-items: flex-end;">
+                        <div class="form-group" style="grid-column: span 2; position: relative;">
+                            <label for="tmCodigo">Código DT</label>
+                            <div class="codigo-row-controls">
+                                <div id="wrapperTmCodigo" class="codigo-input-wrapper">
+                                    <input type="text" id="tmCodigo" placeholder="Haz clic o escribe descripción..." 
+                                           onclick="mostrarListaDescripciones()" 
+                                           onfocus="mostrarListaDescripciones()" 
+                                           oninput="buscarCodigoEnCodetime()" 
+                                           onblur="validarEstadoCodigoParo()"
+                                           style="border: none; outline: none; box-shadow: none !important; background: transparent;">
+                                </div>
+                                <button type="button" id="btnLupaCodigo" class="btn-lupa-paro" title="Buscar o filtrar por operación y descripción" aria-label="Buscar o filtrar código de paro">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <circle cx="7" cy="14" r="4"></circle>
+                                        <circle cx="17" cy="14" r="4"></circle>
+                                        <path d="M11 14h2"></path>
+                                        <path d="M5 10l1.5-4h2"></path>
+                                        <path d="M19 10l-1.5-4h-2"></path>
+                                    </svg>
+                                </button>
+                            </div>
+                            
+                            
+                            <div id="popoverOperaciones" style="display: none; position: absolute; left: 0; top: calc(100% + 4px); z-index: 1000; background: #ffffff; border: 1px solid var(--card-border); box-shadow: 0 4px 12px rgba(0,0,0,0.15); padding: 8px; border-radius: 6px; min-width: 280px; max-height: 220px; overflow-y: auto;">
+                                <div id="popoverTitulo" style="font-weight: 700; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 6px; border-bottom: 1px solid var(--card-border); padding-bottom: 4px; text-transform: uppercase;">
+                                    Selecciona Descripción
+                                </div>
+                                <ul id="listaOperacionesUnicas" style="list-style: none; padding: 0; margin: 0;"></ul>
+                            </div>
+                        </div>
+
+                        
+                        <div class="form-group" style="position: relative;">
+                            <label for="tmMinutos">Time (Min)</label>
+                            <div style="display: flex; align-items: center; border: 1px solid var(--input-border); border-radius: 6px; background: var(--input-bg); overflow: hidden;">
+                                <input type="number" id="tmMinutos" min="0.1" step="0.1" placeholder="Ej. 15" style="border: none; outline: none; box-shadow: none !important;">
+                                <button type="button" id="btnCalcMinutos" title="Abrir calculadora" style="background: none; border: none; cursor: pointer; padding: 0 10px; font-size: 16px;">🧮</button>
+                            </div>
+
+                            
+                            <div id="modalCalculadora" class="calc-modal" tabindex="0">
+                                <input type="text" id="calcDisplay" class="calc-display" value="0" readonly>
+                                <div class="calc-grid">
+                                    <button type="button" class="calc-btn action" data-action="clear">C</button>
+                                    <button type="button" class="calc-btn op" data-val="/">÷</button>
+                                    <button type="button" class="calc-btn op" data-val="*">×</button>
+                                    <button type="button" class="calc-btn op" data-val="-">-</button>
+                                    
+                                    <button type="button" class="calc-btn" data-val="7">7</button>
+                                    <button type="button" class="calc-btn" data-val="8">8</button>
+                                    <button type="button" class="calc-btn" data-val="9">9</button>
+                                    <button type="button" class="calc-btn op" data-val="+">+</button>
+                                    
+                                    <button type="button" class="calc-btn" data-val="4">4</button>
+                                    <button type="button" class="calc-btn" data-val="5">5</button>
+                                    <button type="button" class="calc-btn" data-val="6">6</button>
+                                    <button type="button" class="calc-btn ok" data-action="ok">OK</button>
+                                    
+                                    <button type="button" class="calc-btn" data-val="1">1</button>
+                                    <button type="button" class="calc-btn" data-val="2">2</button>
+                                    <button type="button" class="calc-btn" data-val="3">3</button>
+                                    <button type="button" class="calc-btn" data-val="0">0</button>
+                                    <button type="button" class="calc-btn" data-val=".">.</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-group" style="display: none;">
+                            <label for="tmDesc">Descripción</label>
+                            <input type="text" id="tmDesc" placeholder="Se autocompleta con codetime" readonly>
+                        </div>
+                        <div class="form-group">
+                            <button type="button" class="btn btn-secondary" onclick="agregarParo()">+ Agregar Paro</button>
+                        </div>
+                    </div>
+
+                 
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Code</th>
+                                    <th>Description</th>
+                                    <th>Type</th>
+                                    <th>Minutes</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tablaParosTemporales">
+                                <tr><td colspan="5" style="text-align: center; color: var(--text-muted);">Sin paros agregados en este registro.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+               
+                <div class="tm-side-kpis">
+                    <div class="form-group">
+                        <label>Availability</label>
+                        <input type="text" id="calcAvail" value="0%" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label>Performance</label>
+                        <input type="text" id="calcPerf" value="0%" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label>Quality</label>
+                        <input type="text" id="calcQual" value="0%" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label>OEE Registro</label>
+                        <input type="text" id="calcOee" value="0%" style="color: var(--primary); font-weight: 800;" readonly>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid-form" style="margin-top: 16px;">
+                <div class="form-group">
+                    <label>Downtime Total (min)</label>
+                    <input type="number" id="tmTotal" value="0" readonly>
+                </div>
+                <div class="form-group">
+                    <label>Planned Downtime (min)</label>
+                    <input type="number" id="tmPlanificado" value="0" readonly>
+                </div>
+                <div class="form-group">
+                    <label>Unplanned Downtime (min)</label>
+                    <input type="number" id="tmNoPlanificado" value="0" readonly>
+                </div>
+            </div>
+
+            <div style="margin-top: 20px; text-align: right;">
+                <button type="submit" class="btn" style="padding: 12px 24px;">Guardar Registro OEE</button>
+            </div>
+        </form>
+       
+        <div class="card">
+            <div class="card-title" style="justify-content: space-between;">
+                <span>Registros Ingresados (Día Anterior)</span>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <button type="button" id="btnSeleccionarRegistros" class="btn-seleccionar-reg" onclick="manejarBotonSeleccionEliminar()">
+                        Seleccionar
+                    </button>
+                    <button type="button" class="btn-excel" onclick="exportarExcel()" title="Descargar datos en Excel">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M14 2H6C4.89 2 4 2.89 4 4V20C4 21.11 4.89 22 6 22H18C19.11 22 20 21.11 20 20V8L14 2Z" fill="#107C41"/>
+                            <path d="M13 3.5V9H18.5L13 3.5Z" fill="#A0E0B8"/>
+                            <path d="M8.5 12L10.3 15L8.5 18H10L11.1 16.1L12.2 18H13.7L11.9 15L13.7 12H12.2L11.1 13.9L10 12H8.5Z" fill="#FFFFFF"/>
+                        </svg>
+                        Excel
+                    </button>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table id="tablaRegistros">
+                    <thead>
+                        <tr id="tablaRegistrosHead">
+                            
+                        </tr>
+                    </thead>
+                    <tbody id="tablaRegistrosBody">
+                        
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="modalReporteDownTime" class="confirm-modal-backdrop" onclick="cerrarModalReporteDtFondo(event)">
+    <div class="dt-report-modal-box" role="dialog" aria-modal="true" aria-labelledby="dtReportModalTitle">
+        <div class="confirm-modal-header" style="justify-content: space-between;">
+            <div style="display: flex; align-items: center; gap: 12px;">
+                <div class="confirm-modal-icon" style="background: #dcfce7; color: #107c41;">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M14 2H6C4.89 2 4 2.89 4 4V20C4 21.11 4.89 22 6 22H18C19.11 22 20 21.11 20 20V8L14 2Z" fill="#107C41"/>
+                        <path d="M13 3.5V9H18.5L13 3.5Z" fill="#A0E0B8"/>
+                        <path d="M8.5 12L10.3 15L8.5 18H10L11.1 16.1L12.2 18H13.7L11.9 15L13.7 12H12.2L11.1 13.9L10 12H8.5Z" fill="#FFFFFF"/>
+                    </svg>
+                </div>
+                <div>
+                    <h2 id="dtReportModalTitle" class="confirm-modal-title">Downtime Resume</h2>
+                    <p class="confirm-modal-subtitle"></p>
+                </div>
+            </div>
+            <button type="button" class="dt-close-btn" onclick="cerrarModalReporteDownTime()" title="Cerrar">&times;</button>
+        </div>
+
+        <div class="dt-report-modal-body">
+            <div class="dt-report-filters">
+                <div class="form-group">
+                    <label for="repDtFechaExacta">Fecha</label>
+                    <input type="date" id="repDtFechaExacta" onchange="alCambiarFiltroFechaReporte('exacta')">
+                </div>
+                <div class="form-group">
+                    <label for="repDtFechaInicio">Rango: Desde</label>
+                    <input type="date" id="repDtFechaInicio" onchange="alCambiarFiltroFechaReporte('rango')">
+                </div>
+                <div class="form-group">
+                    <label for="repDtFechaFin">Rango: Hasta</label>
+                    <input type="date" id="repDtFechaFin" onchange="alCambiarFiltroFechaReporte('rango')">
+                </div>
+                <div class="form-group">
+                    <label for="repDtMes">Mes</label>
+                    <input type="month" id="repDtMes" onchange="alCambiarFiltroFechaReporte('mes')">
+                </div>
+
+                <div class="form-group">
+                    <label>Celda</label>
+                    <div class="dt-multi-dropdown" id="dropdownRepCeldas">
+                        <button type="button" class="dt-multi-trigger" onclick="alternarMenuMultiReporte('menuRepCeldas', event)">
+                            <span class="dt-multi-trigger-text" id="textoRepCeldas">Todas las celdas</span>
+                            <span>▾</span>
+                        </button>
+                        <div class="dt-multi-menu" id="menuRepCeldas" onclick="event.stopPropagation()">
+                            <input type="text" class="dt-multi-search" placeholder="Buscar celda..." oninput="filtrarOpcionesMultiReporte('listaRepCeldas', this.value)">
+                            <div class="dt-multi-actions">
+                                <button type="button" onclick="seleccionarTodasOpcionesReporte('celda', true)">Todas</button>
+                                <button type="button" onclick="seleccionarTodasOpcionesReporte('celda', false)">Limpiar</button>
+                            </div>
+                            <div class="dt-multi-list" id="listaRepCeldas"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Código DT</label>
+                    <div class="dt-multi-dropdown" id="dropdownRepCodigos">
+                        <button type="button" class="dt-multi-trigger" onclick="alternarMenuMultiReporte('menuRepCodigos', event)">
+                            <span class="dt-multi-trigger-text" id="textoRepCodigos">Todos los códigos</span>
+                            <span>▾</span>
+                        </button>
+                        <div class="dt-multi-menu" id="menuRepCodigos" onclick="event.stopPropagation()">
+                            <input type="text" class="dt-multi-search" placeholder="Buscar código o desc..." oninput="filtrarOpcionesMultiReporte('listaRepCodigos', this.value)">
+                            <div class="dt-multi-actions">
+                                <button type="button" onclick="seleccionarTodasOpcionesReporte('codigo', true)">Todos</button>
+                                <button type="button" onclick="seleccionarTodasOpcionesReporte('codigo', false)">Limpiar</button>
+                            </div>
+                            <div class="dt-multi-list" id="listaRepCodigos"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group" style="display: flex; flex-direction: row; gap: 8px;">
+                    <button type="button" class="btn" onclick="consultarReporteDownTimeModal()" style="padding: 9px 14px;">
+                        Filtrar
+                    </button>
+                    <button type="button" class="btn btn-secondary" onclick="limpiarFiltrosReporteDownTime()" style="padding: 9px 12px; text-transform: none;">
+                        Limpiar
+                    </button>
+                </div>
+            </div>
+
+            <div class="dt-summary-bar">
+                <span id="repDtEstado">Selecciona filtros y presiona Filtrar para ver los datos.</span>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <span class="dt-total-badge" id="repDtTotalMinutos">Total: 0 min</span>
+                    <button type="button" class="btn-excel" onclick="exportarReporteDownTimeModalExcel()" title="Descargar tabla filtrada a Excel">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M14 2H6C4.89 2 4 2.89 4 4V20C4 21.11 4.89 22 6 22H18C19.11 22 20 21.11 20 20V8L14 2Z" fill="#0B5C30"/>
+                            <path d="M13 3.5V9H18.5L13 3.5Z" fill="#A0E0B8"/>
+                            <path d="M8.5 12L10.3 15L8.5 18H10L11.1 16.1L12.2 18H13.7L11.9 15L13.7 12H12.2L11.1 13.9L10 12H8.5Z" fill="#FFFFFF"/>
+                        </svg>
+                        Descargar Excel
+                    </button>
+                </div>
+            </div>
+
+            <div class="dt-report-table-wrap">
+                <table id="tablaReporteDtModal">
+                    <thead>
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Turno</th>
+                            <th>Celda</th>
+                            <th>Modelo</th>
+                            <th>Código</th>
+                            <th>Descripción</th>
+                            <th class="num-col">Tiempo (min)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaReporteDtModalBody">
+                        <tr>
+                            <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 24px;">
+                                Cargando datos...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="modalConfirmarGuardado" class="confirm-modal-backdrop" onclick="cerrarModalConfirmacionFondo(event)">
+    <div class="confirm-modal-box" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+        <div class="confirm-modal-header">
+            <div class="confirm-modal-icon">✓</div>
+            <div>
+                <h2 id="confirmModalTitle" class="confirm-modal-title">Confirmar registro de producción</h2>
+                <p id="confirmModalSubtitle" class="confirm-modal-subtitle">Revisa los datos antes de guardar. Elige Cancel para modificar.</p>
+            </div>
+        </div>
+        <div class="confirm-modal-body">
+            <div class="confirm-summary-grid" id="confirmSummaryGrid"></div>
+        </div>
+        <div class="confirm-modal-footer">
+            <button type="button" id="btnCancelarGuardado" class="btn-cancel-modal" onclick="cancelarGuardadoModal()">Cancel</button>
+            <button type="button" id="btnOkGuardado" class="btn-ok-modal" onclick="confirmarGuardadoEnSupabase()">OK</button>
+        </div>
+    </div>
+</div>
+
+<div id="authCaptureDtBox" class="auth-dt-backdrop" onclick="cerrarModalClaveCaptureDtFondo(event)">
+    <div class="auth-dt-box" role="dialog" aria-modal="true" aria-labelledby="authDtModalTitle" onclick="event.stopPropagation()">
+        <div class="auth-dt-header">
+            <label id="authDtModalTitle" for="inputClaveCaptureDt" style="margin: 0; font-size: 0.85rem; color: var(--text-main);">
+                Contraseña requerida para Capture DT
+            </label>
+            <button type="button" class="dt-close-btn" onclick="cerrarModalClaveCaptureDt()" title="Cerrar">&times;</button>
+        </div>
+        <div class="auth-dt-row">
+            <input type="password" id="inputClaveCaptureDt" placeholder="Ingresa la contraseña..." onkeydown="manejarEnterClaveCaptureDt(event)">
+            <button type="button" class="btn" onclick="verificarClaveCaptureDt()" style="width: auto; padding: 9px 16px; text-transform: none;">
+                Acceder
+            </button>
+        </div>
+        <div id="mensajeErrorClaveDt" class="auth-dt-error">Error de clave</div>
+    </div>
+</div>
+
+<div id="customToast" class="custom-toast" role="status" aria-live="polite"></div>
+
+<script>
+    // Nota de seguridad: los controles de acceso deben validarse en el servidor.
+    // Bloquear atajos del navegador no protege credenciales ni datos.
+
+    // Convierte valores externos a texto seguro antes de insertarlos en HTML.
+    function escaparHTML(valor) {
+        return String(valor ?? '').replace(/[&<>"']/g, caracter => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        })[caracter]);
+    }
+
+    const SUPABASE_URL = "https://mrxtqmvufmlozplszfxc.supabase.co"; 
+    const SUPABASE_KEY = "sb_publishable_jlCWFKk3xQnfvcjH1PfywQ_cJqILkk-"; 
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const JORNADA_MINUTOS = 720;  
+    // Esta clave sigue siendo visible en el navegador; no equivale a autenticación segura.
+    // Para proteger el acceso real, configurar Supabase Auth y políticas RLS.
+    const CLAVE_CAPTURE_DT = "admin2667%";
+    let parosCapturados = []; 
+    let esPlanificadoActual = false;
+    let catalogoCodetime = []; 
+    let registroEditandoId = null; 
+    let modoSeleccionRegistros = false;
+    let idsSeleccionadosRegistros = new Set();
+    let registroPendienteGuardar = null;
+    let esEdicionPendiente = false;
+    let toastTimer = null;
+
+    function alternarCapturaDt() {
+        const contenedor = document.getElementById('contenidoPrincipalOee');
+        const authBox = document.getElementById('authCaptureDtBox');
+        const inputClave = document.getElementById('inputClaveCaptureDt');
+        const errorClave = document.getElementById('mensajeErrorClaveDt');
+
+        if (!contenedor || !authBox) return;
+
+        if (contenedor.classList.contains('visible')) {
+            contenedor.classList.remove('visible');
+            authBox.classList.remove('open');
+            if (inputClave) inputClave.value = '';
+            if (errorClave) errorClave.classList.remove('visible');
+            return;
+        }
+
+        const estaAbierto = authBox.classList.contains('open');
+        if (estaAbierto) {
+            cerrarModalClaveCaptureDt();
+        } else {
+            if (inputClave) inputClave.value = '';
+            if (errorClave) errorClave.classList.remove('visible');
+            authBox.classList.add('open');
+            if (inputClave) inputClave.focus();
+        }
+    }
+
+    function cerrarModalClaveCaptureDt() {
+        const authBox = document.getElementById('authCaptureDtBox');
+        const inputClave = document.getElementById('inputClaveCaptureDt');
+        const errorClave = document.getElementById('mensajeErrorClaveDt');
+
+        if (authBox) authBox.classList.remove('open');
+        if (inputClave) inputClave.value = '';
+        if (errorClave) errorClave.classList.remove('visible');
+    }
+
+    function cerrarModalClaveCaptureDtFondo(e) {
+        if (e.target && e.target.id === 'authCaptureDtBox') {
+            cerrarModalClaveCaptureDt();
+        }
+    }
+
+    function verificarClaveCaptureDt() {
+        const contenedor = document.getElementById('contenidoPrincipalOee');
+        const authBox = document.getElementById('authCaptureDtBox');
+        const inputClave = document.getElementById('inputClaveCaptureDt');
+        const errorClave = document.getElementById('mensajeErrorClaveDt');
+
+        if (!inputClave || !contenedor || !authBox) return;
+
+        if (inputClave.value === CLAVE_CAPTURE_DT) {
+            if (errorClave) errorClave.classList.remove('visible');
+            inputClave.value = '';
+            authBox.classList.remove('open');
+            contenedor.classList.add('visible');
+        } else {
+            if (errorClave) errorClave.classList.add('visible');
+            inputClave.focus();
+            inputClave.select();
+        }
+    }
+
+    function manejarEnterClaveCaptureDt(e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            verificarClaveCaptureDt();
+        }
+    }
+
+    function mostrarToastPropio(mensaje, esError = false) {
+        const toast = document.getElementById('customToast');
+        if (!toast) return;
+
+        toast.textContent = mensaje;
+        toast.classList.toggle('error', Boolean(esError));
+        toast.classList.add('show');
+
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+            toast.classList.remove('show');
+        }, 3000);
+    }
+
+    function abrirModalConfirmacionGuardado(registro, esEdicion) {
+        registroPendienteGuardar = registro;
+        esEdicionPendiente = Boolean(esEdicion);
+
+        const titulo = document.getElementById('confirmModalTitle');
+        const subtitulo = document.getElementById('confirmModalSubtitle');
+        const grid = document.getElementById('confirmSummaryGrid');
+        const modal = document.getElementById('modalConfirmarGuardado');
+
+        titulo.textContent = esEdicion ? 'Confirmar actualización de registro' : 'Confirmar registro de producción';
+        subtitulo.textContent = '¿Deseas guardar este registro o presionar Cancel para cambiar algo?';
+
+        grid.innerHTML = `
+            <div class="confirm-summary-item">
+                <span class="confirm-summary-label">Fecha / Turno</span>
+                <span class="confirm-summary-val">${registro.fecha} · Turno ${registro.shift}</span>
+            </div>
+            <div class="confirm-summary-item">
+                <span class="confirm-summary-label">Celda / Modelo</span>
+                <span class="confirm-summary-val">${registro.cell} · ${registro.model}</span>
+            </div>
+            <div class="confirm-summary-item">
+                <span class="confirm-summary-label">Maquinado / Scrap</span>
+                <span class="confirm-summary-val">${registro.maquinado} / ${registro.scrap} (OK: ${registro.total_ok})</span>
+            </div>
+            <div class="confirm-summary-item">
+                <span class="confirm-summary-label">T. Muerto / OEE</span>
+                <span class="confirm-summary-val highlight">${registro.tiempo_muerto} min · ${registro.oee}%</span>
+            </div>
+        `;
+
+        modal.classList.add('open');
+        const btnOk = document.getElementById('btnOkGuardado');
+        if (btnOk) btnOk.focus();
+    }
+
+    function cancelarGuardadoModal() {
+        const modal = document.getElementById('modalConfirmarGuardado');
+        if (modal) modal.classList.remove('open');
+        registroPendienteGuardar = null;
+        esEdicionPendiente = false;
+    }
+
+    function cerrarModalConfirmacionFondo(e) {
+        if (e.target && e.target.id === 'modalConfirmarGuardado') {
+            cancelarGuardadoModal();
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        generarCeldas();
+
+        const hoy = new Date();
+        const fechaAyer = obtenerFechaDiaAnteriorLocal();
+        document.getElementById('fecha').value = fechaAyer;
+
+        const dtFecha = document.getElementById('dtFiltroFecha');
+        if (dtFecha) dtFecha.value = fechaAyer;
+        
+        const mesActual = hoy.toISOString().slice(0, 7);
+        document.getElementById('filtroMes').value = mesActual;
+
+        await cargarCatalogoCodetime();
+        inicializarOpcionesReporteDownTime();
+        configurarPopoverOperaciones();
+        configurarCalculadora();
+        configurarSecuenciaCaptura();
+
+        await actualizarTurnosDisponiblesPorFecha(fechaAyer);
+        const turnoInicial = document.getElementById('dtFiltroTurno').value;
+        await actualizarCeldasDisponiblesPorFechaYTurno(fechaAyer, turnoInicial);
+        if (document.getElementById('dtFiltroCelda').value) {
+            await consultarDownTimeCelda();
+        } else {
+            actualizarGraficaDownTimeCelda([]);
+        }
+
+        document.addEventListener('click', (e) => {
+            const dropCeldas = document.getElementById('dropdownRepCeldas');
+            const menuCeldas = document.getElementById('menuRepCeldas');
+            if (dropCeldas && menuCeldas && !dropCeldas.contains(e.target)) {
+                menuCeldas.classList.remove('open');
+            }
+
+            const dropCodigos = document.getElementById('dropdownRepCodigos');
+            const menuCodigos = document.getElementById('menuRepCodigos');
+            if (dropCodigos && menuCodigos && !dropCodigos.contains(e.target)) {
+                menuCodigos.classList.remove('open');
+            }
+        });
+
+        cargarDatosMes();
+    });
+
+    function enfocarCampo(el) {
+        if (!el) return;
+        el.focus();
+        if (typeof el.select === 'function' && el.type !== 'date' && el.tagName !== 'SELECT') {
+            try { el.select(); } catch (_) {}
+        }
+    }
+
+    function configurarSecuenciaCaptura() {
+        const secuenciaProduccion = [
+            'fecha',
+            'shift',
+            'cell',
+            'model',
+            'maquinado',
+            'scrap',
+            'tiempoCiclo'
+        ];
+
+        secuenciaProduccion.forEach((idCampo, idx) => {
+            const el = document.getElementById(idCampo);
+            if (!el) return;
+
+            el.addEventListener('keydown', (e) => {
+                if (e.key !== 'Enter') return;
+                e.preventDefault();
+
+                if (idx < secuenciaProduccion.length - 1) {
+                    const siguienteEl = document.getElementById(secuenciaProduccion[idx + 1]);
+                    enfocarCampo(siguienteEl);
+                } else {
+                    const codigoParoEl = document.getElementById('tmCodigo');
+                    enfocarCampo(codigoParoEl);
+                }
+            });
+        });
+
+        const tmCodigoEl = document.getElementById('tmCodigo');
+        const tmMinutosEl = document.getElementById('tmMinutos');
+
+        if (tmCodigoEl) {
+            tmCodigoEl.addEventListener('click', () => {
+                mostrarListaDescripciones();
+            });
+
+            tmCodigoEl.addEventListener('keydown', (e) => {
+                if (e.key !== 'Enter' && !(e.key === 'Tab' && !e.shiftKey)) return;
+                e.preventDefault();
+                const popover = document.getElementById('popoverOperaciones');
+                if (popover) popover.style.display = 'none';
+                enfocarCampo(tmMinutosEl);
+            });
+        }
+
+        if (tmMinutosEl) {
+            tmMinutosEl.addEventListener('keydown', async (e) => {
+                if (e.key !== 'Enter') return;
+                e.preventDefault();
+                await agregarParo();
+                enfocarCampo(tmCodigoEl);
+            });
+        }
+    }
+
+    function obtenerFechaDiaAnteriorLocal() {
+        const hoy = new Date();
+        const ayer = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 1);
+        const yyyy = ayer.getFullYear();
+        const mm = String(ayer.getMonth() + 1).padStart(2, '0');
+        const dd = String(ayer.getDate()).padStart(2, '0');
+        return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function generarCeldas() {
+        const selectCell = document.getElementById('cell');
+        selectCell.innerHTML = '<option value="">Seleccionar Celda...</option>';
+
+        for (let i = 1; i <= 36; i++) {
+            if (i === 31 || i === 32) continue;
+            const codigo = 'C' + String(i).padStart(2, '0');
+
+            const opt = document.createElement('option');
+            opt.value = codigo;
+            opt.textContent = codigo;
+            selectCell.appendChild(opt);
+        }
+    }
+
+    async function cargarCatalogoCodetime() {
+        const { data, error } = await db
+            .from('codetime')
+            .select('*')
+            .limit(5000);
+
+        if (error) {
+            console.error("Error al cargar el catálogo codetime:", error.message);
+            return;
+        }
+
+        if (data) {
+            catalogoCodetime = data;
+            console.log(`Catálogo codetime cargado correctamente: ${catalogoCodetime.length} registros.`);
+            validarEstadoCodigoParo();
+        }
+    }
+
+    function mostrarListaDescripciones() {
+        const popover = document.getElementById('popoverOperaciones');
+        const inputCodigo = document.getElementById('tmCodigo');
+        renderizarListaDescripciones(inputCodigo.value);
+        popover.style.display = 'block';
+    }
+
+    function renderizarListaDescripciones(filtro = '') {
+        const listaUI = document.getElementById('listaOperacionesUnicas');
+        const popoverTitulo = document.getElementById('popoverTitulo');
+        const inputCodigo = document.getElementById('tmCodigo');
+        const inputDesc = document.getElementById('tmDesc');
+        const popover = document.getElementById('popoverOperaciones');
+
+        popoverTitulo.textContent = 'Selecciona Descripción';
+        listaUI.innerHTML = '';
+
+        const busqueda = filtro.trim().toUpperCase();
+
+        const elementosFiltrados = catalogoCodetime.filter(item => {
+            const desc = item.descripcion ? item.descripcion.toString().toUpperCase() : '';
+            const cod = item.codigo ? item.codigo.toString().toUpperCase() : '';
+            return desc.includes(busqueda) || cod.includes(busqueda);
+        });
+
+        if (elementosFiltrados.length === 0) {
+            listaUI.innerHTML = '<li style="color: var(--text-muted); font-size: 0.8rem; padding: 6px;">No se encontraron resultados</li>';
+            return;
+        }
+
+        elementosFiltrados.forEach(item => {
+            const li = document.createElement('li');
+            const codigoTexto = item.codigo ? item.codigo.toString().trim() : '';
+            const descTexto = item.descripcion ? item.descripcion.toString().trim() : 'Sin descripción';
+
+            li.innerHTML = `<div><strong>${escaparHTML(descTexto)}</strong> <span style="font-size:0.75rem; color:var(--text-muted);">(${escaparHTML(codigoTexto)})</span></div>`;
+            li.style.cssText = 'padding: 6px 8px; cursor: pointer; border-bottom: 1px solid var(--card-border); font-size: 0.825rem; border-radius: 4px; transition: background 0.15s;';
+
+            li.addEventListener('mouseenter', () => li.style.backgroundColor = '#f1f5f9');
+            li.addEventListener('mouseleave', () => li.style.backgroundColor = 'transparent');
+
+            li.addEventListener('click', (e) => {
+                e.stopPropagation();
+                inputCodigo.value = codigoTexto;
+                inputDesc.value = descTexto;
+
+                esPlanificadoActual = item.tprogram === true || item.tprogram === 'true' || item.tprogram === 1;
+
+                validarEstadoCodigoParo();
+                popover.style.display = 'none';
+                enfocarCampo(document.getElementById('tmMinutos'));
+            });
+
+            listaUI.appendChild(li);
+        });
+    }
+
+    function configurarPopoverOperaciones() {
+        const btnLupa = document.getElementById('btnLupaCodigo');
+        const popover = document.getElementById('popoverOperaciones');
+        const listaUI = document.getElementById('listaOperacionesUnicas');
+        const popoverTitulo = document.getElementById('popoverTitulo');
+
+        function renderizarOperaciones() {
+            popoverTitulo.textContent = 'Operaciones';
+            const operacionesUnicas = new Set();
+            catalogoCodetime.forEach(item => {
+                if (item.operacion) {
+                    const opTrim = item.operacion.toString().trim();
+                    if (opTrim !== '') operacionesUnicas.add(opTrim);
+                }
+            });
+
+            const operacionesOrdenadas = Array.from(operacionesUnicas).sort();
+            listaUI.innerHTML = '';
+
+            if (operacionesOrdenadas.length === 0) {
+                listaUI.innerHTML = '<li style="color: var(--text-muted); font-size: 0.8rem; padding: 6px;">No hay operaciones disponibles</li>';
+                return;
+            }
+
+            operacionesOrdenadas.forEach(operacion => {
+                const li = document.createElement('li');
+                li.innerHTML = `<span>${escaparHTML(operacion)}</span> <span style="font-size: 0.75rem; color: var(--text-muted);">▶</span>`;
+                li.style.cssText = 'padding: 6px 8px; cursor: pointer; border-bottom: 1px solid var(--card-border); font-size: 0.825rem; border-radius: 4px; transition: background 0.15s; display: flex; justify-content: space-between; align-items: center;';
+                
+                li.addEventListener('mouseenter', () => li.style.backgroundColor = '#f1f5f9');
+                li.addEventListener('mouseleave', () => li.style.backgroundColor = 'transparent');
+
+                li.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    renderizarSubmenuDescripciones(operacion);
+                });
+
+                listaUI.appendChild(li);
+            });
+        }
+
+        function renderizarSubmenuDescripciones(operacionSeleccionada) {
+            popoverTitulo.textContent = `Operación: ${operacionSeleccionada}`;
+            const descripcionesFiltradas = catalogoCodetime.filter(item => {
+                return item.operacion && item.operacion.toString().trim().toUpperCase() === operacionSeleccionada.toUpperCase();
+            });
+
+            listaUI.innerHTML = '';
+
+            const btnRegresar = document.createElement('li');
+            btnRegresar.innerHTML = `<strong>◀ Volver a Operaciones</strong>`;
+            btnRegresar.style.cssText = 'padding: 6px 8px; cursor: pointer; border-bottom: 1px solid var(--card-border); font-size: 0.75rem; color: var(--primary); background: var(--primary-light); border-radius: 4px; margin-bottom: 4px;';
+            btnRegresar.addEventListener('click', (e) => {
+                e.stopPropagation();
+                renderizarOperaciones();
+            });
+            listaUI.appendChild(btnRegresar);
+
+            if (descripcionesFiltradas.length === 0) {
+                const liVacio = document.createElement('li');
+                liVacio.textContent = 'Sin descripciones encontradas';
+                liVacio.style.cssText = 'color: var(--text-muted); font-size: 0.8rem; padding: 6px;';
+                listaUI.appendChild(liVacio);
+                return;
+            }
+
+            descripcionesFiltradas.forEach(item => {
+                const li = document.createElement('li');
+                const codigoTexto = item.codigo ? item.codigo.toString().trim() : '';
+                const descTexto = item.descripcion ? item.descripcion.toString().trim() : 'Sin descripción';
+
+                li.innerHTML = `<div><strong>${escaparHTML(descTexto)}</strong> <span style="font-size:0.75rem; color:var(--text-muted);">(${escaparHTML(codigoTexto)})</span></div>`;
+                li.style.cssText = 'padding: 6px 8px; cursor: pointer; border-bottom: 1px solid var(--card-border); font-size: 0.825rem; border-radius: 4px; transition: background 0.15s;';
+                
+                li.addEventListener('mouseenter', () => li.style.backgroundColor = '#f1f5f9');
+                li.addEventListener('mouseleave', () => li.style.backgroundColor = 'transparent');
+
+                li.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    document.getElementById('tmCodigo').value = codigoTexto;
+                    document.getElementById('tmDesc').value = descTexto;
+                    esPlanificadoActual = item.tprogram === true || item.tprogram === 'true' || item.tprogram === 1;
+                    validarEstadoCodigoParo();
+                    popover.style.display = 'none';
+                    enfocarCampo(document.getElementById('tmMinutos'));
+                });
+
+                listaUI.appendChild(li);
+            });
+        }
+
+        btnLupa.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const estaVisible = popover.style.display === 'block';
+            if (estaVisible) {
+                popover.style.display = 'none';
+            } else {
+                renderizarOperaciones();
+                popover.style.display = 'block';
+            }
+        });
+
+        document.addEventListener('click', (e) => {
+            const inputCodigo = document.getElementById('tmCodigo');
+            if (!popover.contains(e.target) && !btnLupa.contains(e.target) && e.target !== inputCodigo) {
+                popover.style.display = 'none';
+            }
+        });
+    }
+
+    let calcExpr = "0";
+
+    function configurarCalculadora() {
+        const btnCalc = document.getElementById('btnCalcMinutos');
+        const modalCalc = document.getElementById('modalCalculadora');
+
+        btnCalc.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const visible = modalCalc.style.display === 'block';
+            if (visible) {
+                modalCalc.style.display = 'none';
+            } else {
+                const valActual = document.getElementById('tmMinutos').value;
+                calcExpr = (valActual && !isNaN(valActual) && parseFloat(valActual) > 0) ? valActual : "0";
+                actualizarDisplayCalc();
+                modalCalc.style.display = 'block';
+                modalCalc.focus();
+            }
+        });
+
+        const botonesCalc = modalCalc.querySelectorAll('.calc-btn');
+        botonesCalc.forEach(btn => {
+            btn.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const val = btn.getAttribute('data-val');
+                const action = btn.getAttribute('data-action');
+
+                if (val !== null) {
+                    calcAppend(val);
+                } else if (action === 'clear') {
+                    calcClear();
+                } else if (action === 'ok') {
+                    calcAplicarVal();
+                }
+            });
+        });
+
+        modalCalc.addEventListener('keydown', (e) => {
+            e.stopPropagation();
+            const key = e.key;
+
+            if ((key >= '0' && key <= '9') || key === '.' || key === '+' || key === '-' || key === '*' || key === '/') {
+                e.preventDefault();
+                calcAppend(key === '*' ? '*' : key === '/' ? '/' : key);
+            } else if (key === 'Enter' || key === '=') {
+                e.preventDefault();
+                calcAplicarVal();
+            } else if (key === 'Backspace') {
+                e.preventDefault();
+                if (calcExpr.length > 1) {
+                    calcExpr = calcExpr.slice(0, -1);
+                } else {
+                    calcExpr = "0";
+                }
+                actualizarDisplayCalc();
+            } else if (key === 'Escape' || key === 'c' || key === 'C') {
+                e.preventDefault();
+                calcClear();
+            }
+        });
+
+        document.addEventListener('pointerdown', (e) => {
+            if (!modalCalc.contains(e.target) && e.target !== btnCalc) {
+                modalCalc.style.display = 'none';
+            }
+        });
+    }
+
+    function actualizarDisplayCalc() {
+        document.getElementById('calcDisplay').value = calcExpr;
+    }
+
+    function calcAppend(val) {
+        if (calcExpr === "0" && !isNaN(val)) {
+            calcExpr = val;
+        } else {
+            calcExpr += val;
+        }
+        actualizarDisplayCalc();
+    }
+
+    function calcClear() {
+        calcExpr = "0";
+        actualizarDisplayCalc();
+    }
+
+    function calcAplicarVal() {
+        try {
+            let res = Function('"use strict";return (' + calcExpr + ')')();
+            if (isNaN(res) || !isFinite(res)) res = 0;
+            res = parseFloat(res.toFixed(2));
+            document.getElementById('tmMinutos').value = res > 0 ? res : '';
+        } catch (err) {
+            alert('Expresión matemática inválida');
+            return;
+        }
+        document.getElementById('modalCalculadora').style.display = 'none';
+    }
+
+    function validarEstadoCodigoParo() {
+        const wrapper = document.getElementById('wrapperTmCodigo');
+        const codigoInput = document.getElementById('tmCodigo').value.trim().toUpperCase();
+
+        if (!wrapper) return;
+
+        if (!codigoInput) {
+            wrapper.classList.remove('valid', 'invalid');
+            return;
+        }
+
+        const existe = catalogoCodetime.some(item =>
+            item.codigo && item.codigo.toString().trim().toUpperCase() === codigoInput
+        );
+
+        if (existe) {
+            wrapper.classList.remove('invalid');
+            wrapper.classList.add('valid');
+        } else {
+            wrapper.classList.remove('valid');
+            wrapper.classList.add('invalid');
+        }
+    }
+
+    function buscarCodigoEnCodetime() {
+        const inputCodigo = document.getElementById('tmCodigo');
+        const codigoInput = inputCodigo.value.trim().toUpperCase();
+        const descInput = document.getElementById('tmDesc');
+        const popover = document.getElementById('popoverOperaciones');
+        
+        renderizarListaDescripciones(codigoInput);
+        popover.style.display = 'block';
+        
+        if (!codigoInput) {
+            descInput.value = '';
+            esPlanificadoActual = false;
+            validarEstadoCodigoParo();
+            return;
+        }
+
+        const coincidencia = catalogoCodetime.find(item => {
+            if (!item.codigo) return false;
+            return item.codigo.toString().trim().toUpperCase() === codigoInput;
+        });
+
+        if (coincidencia) {
+            descInput.value = coincidencia.descripcion || '';
+            esPlanificadoActual = coincidencia.tprogram === true || coincidencia.tprogram === 'true' || coincidencia.tprogram === 1;
+        } else {
+            descInput.value = '';
+            esPlanificadoActual = false;
+        }
+
+        validarEstadoCodigoParo();
+    }
+
+    function obtenerDetalleCodigoCatalogo(codigo) {
+        const codUpper = codigo.toString().trim().toUpperCase();
+        const coincidencia = catalogoCodetime.find(item => {
+            if (!item.codigo) return false;
+            return item.codigo.toString().trim().toUpperCase() === codUpper;
+        });
+
+        if (coincidencia) {
+            return {
+                codigo: codUpper,
+                descripcion: coincidencia.descripcion ? coincidencia.descripcion.toString().trim() : 'Sin descripción',
+                planificado: coincidencia.tprogram === true || coincidencia.tprogram === 'true' || coincidencia.tprogram === 1
+            };
+        }
+        return {
+            codigo: codUpper,
+            descripcion: 'Sin descripción',
+            planificado: false
+        };
+    }
+
+    async function agregarParo() {
+        const codigo = document.getElementById('tmCodigo').value.trim().toUpperCase();
+        let descripcion = document.getElementById('tmDesc').value.trim();
+        const tiempo = parseFloat(document.getElementById('tmMinutos').value);
+
+        if (!codigo || isNaN(tiempo) || tiempo <= 0) {
+            alert('Por favor introduce un código de paro válido y un tiempo mayor a 0.');
+            return;
+        }
+
+        if (!descripcion) {
+            const detalle = obtenerDetalleCodigoCatalogo(codigo);
+            descripcion = detalle.descripcion;
+            esPlanificadoActual = detalle.planificado;
+        }
+
+        const indexExistente = parosCapturados.findIndex(p => p.codigo === codigo);
+        if (indexExistente >= 0) {
+            parosCapturados[indexExistente].tiempo = parseFloat((parosCapturados[indexExistente].tiempo + tiempo).toFixed(2));
+        } else {
+            parosCapturados.push({
+                codigo,
+                descripcion,
+                tiempo,
+                planificado: esPlanificadoActual
+            });
+        }
+
+        document.getElementById('tmCodigo').value = '';
+        document.getElementById('tmDesc').value = '';
+        document.getElementById('tmMinutos').value = '';
+        esPlanificadoActual = false;
+        validarEstadoCodigoParo();
+
+        renderizarParosTemporales();
+        calcularCalculadosFormulario();
+        await sincronizarParosConSupabaseSiAplica();
+    }
+
+    async function eliminarParo(index) {
+        parosCapturados.splice(index, 1);
+        renderizarParosTemporales();
+        calcularCalculadosFormulario();
+        await sincronizarParosConSupabaseSiAplica();
+    }
+
+    function habilitarEdicionCeldaParo(td, idx, campo) {
+        if (td.querySelector('input, select')) return;
+
+        const paroActual = parosCapturados[idx];
+        if (!paroActual) return;
+
+        let controlEdicion;
+
+        if (campo === 'tipo') {
+            const select = document.createElement('select');
+            select.className = 'inline-edit-input';
+            select.innerHTML = `
+                <option value="true" ${paroActual.planificado ? 'selected' : ''}>Planificado</option>
+                <option value="false" ${!paroActual.planificado ? 'selected' : ''}>No Planificado</option>
+            `;
+            controlEdicion = select;
+        } else {
+            const input = document.createElement('input');
+            input.className = 'inline-edit-input';
+
+            if (campo === 'codigo') {
+                input.type = 'text';
+                input.value = paroActual.codigo;
+                input.setAttribute('list', 'datalistCodigosParoInline');
+
+                let datalist = document.getElementById('datalistCodigosParoInline');
+                if (!datalist) {
+                    datalist = document.createElement('datalist');
+                    datalist.id = 'datalistCodigosParoInline';
+                    document.body.appendChild(datalist);
+                }
+                datalist.innerHTML = catalogoCodetime.map(item => {
+                    const c = item.codigo ? item.codigo.toString().trim() : '';
+                    const d = item.descripcion ? item.descripcion.toString().trim() : '';
+                    return `<option value="${c}">${c} - ${d}</option>`;
+                }).join('');
+            } else if (campo === 'descripcion') {
+                input.type = 'text';
+                input.value = paroActual.descripcion;
+            } else if (campo === 'tiempo') {
+                input.type = 'number';
+                input.step = '0.1';
+                input.min = '0.1';
+                input.value = paroActual.tiempo;
+            }
+            controlEdicion = input;
+        }
+
+        td.innerHTML = '';
+        td.appendChild(controlEdicion);
+        controlEdicion.focus();
+        if (controlEdicion.select) controlEdicion.select();
+
+        let guardado = false;
+
+        const guardarCambio = async () => {
+            if (guardado) return;
+            guardado = true;
+
+            if (campo === 'codigo') {
+                const nuevoCodigo = controlEdicion.value.trim().toUpperCase();
+                if (!nuevoCodigo) {
+                    renderizarParosTemporales();
+                    return;
+                }
+
+                if (nuevoCodigo !== paroActual.codigo) {
+                    const detalle = obtenerDetalleCodigoCatalogo(nuevoCodigo);
+                    const existeEnCatalogo = catalogoCodetime.some(item =>
+                        item.codigo && item.codigo.toString().trim().toUpperCase() === nuevoCodigo
+                    );
+                    const duplicadoIdx = parosCapturados.findIndex((p, i) => i !== idx && p.codigo === nuevoCodigo);
+
+                    if (duplicadoIdx >= 0) {
+                        parosCapturados[duplicadoIdx].tiempo = parseFloat((parosCapturados[duplicadoIdx].tiempo + paroActual.tiempo).toFixed(2));
+                        parosCapturados.splice(idx, 1);
+                    } else {
+                        parosCapturados[idx] = {
+                            codigo: nuevoCodigo,
+                            descripcion: existeEnCatalogo ? detalle.descripcion : paroActual.descripcion,
+                            tiempo: paroActual.tiempo,
+                            planificado: existeEnCatalogo ? detalle.planificado : paroActual.planificado
+                        };
+                    }
+                }
+            } else if (campo === 'descripcion') {
+                const nuevaDesc = controlEdicion.value.trim();
+                parosCapturados[idx].descripcion = nuevaDesc || 'Sin descripción';
+            } else if (campo === 'tipo') {
+                parosCapturados[idx].planificado = controlEdicion.value === 'true';
+            } else if (campo === 'tiempo') {
+                const nuevosMinutos = parseFloat(controlEdicion.value);
+                if (isNaN(nuevosMinutos) || nuevosMinutos <= 0) {
+                    alert('El tiempo debe ser un número mayor a 0.');
+                    renderizarParosTemporales();
+                    return;
+                }
+                parosCapturados[idx].tiempo = parseFloat(nuevosMinutos.toFixed(2));
+            }
+
+            renderizarParosTemporales();
+            calcularCalculadosFormulario();
+            await sincronizarParosConSupabaseSiAplica();
+        };
+
+        controlEdicion.addEventListener('keydown', async (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                await guardarCambio();
+            }
+        });
+
+        if (campo === 'tipo') {
+            controlEdicion.addEventListener('change', async () => {
+                await guardarCambio();
+            });
+        }
+
+        controlEdicion.addEventListener('blur', async () => {
+            await guardarCambio();
+        });
+    }
+
+    function renderizarParosTemporales() {
+        const tbody = document.getElementById('tablaParosTemporales');
+        tbody.innerHTML = '';
+
+        if (parosCapturados.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">Sin paros agregados en este registro.</td></tr>`;
+            return;
+        }
+
+        parosCapturados.forEach((item, idx) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td class="editable-cell" title="Doble clic para editar código"><strong>${item.codigo}</strong></td>
+                <td class="editable-cell" title="Doble clic para editar descripción">${item.descripcion}</td>
+                <td class="editable-cell" title="Doble clic para editar tipo">${item.planificado ? 'Planificado' : 'No Planificado'}</td>
+                <td class="editable-cell" title="Doble clic para editar minutos">${item.tiempo} min</td>
+                <td><button type="button" class="btn btn-danger" onclick="eliminarParo(${idx})" title="Eliminar" aria-label="Eliminar">&times;</button></td>
+            `;
+
+            const celdas = tr.querySelectorAll('td');
+            celdas[0].addEventListener('dblclick', () => habilitarEdicionCeldaParo(celdas[0], idx, 'codigo'));
+            celdas[1].addEventListener('dblclick', () => habilitarEdicionCeldaParo(celdas[1], idx, 'descripcion'));
+            celdas[2].addEventListener('dblclick', () => habilitarEdicionCeldaParo(celdas[2], idx, 'tipo'));
+            celdas[3].addEventListener('dblclick', () => habilitarEdicionCeldaParo(celdas[3], idx, 'tiempo'));
+
+            tbody.appendChild(tr);
+        });
+    }
+
+    async function sincronizarParosConSupabaseSiAplica() {
+        const fecha = document.getElementById('fecha').value;
+        const shift = document.getElementById('shift').value;
+        const cell = document.getElementById('cell').value;
+        const model = document.getElementById('model').value.trim();
+
+        let targetId = registroEditandoId;
+        if (!targetId && fecha && shift && cell && model) {
+            const { data: encontrados, error: errBusq } = await db
+                .from('registros_oee')
+                .select('id')
+                .eq('fecha', fecha)
+                .eq('shift', shift)
+                .eq('cell', cell)
+                .eq('model', model)
+                .order('id', { ascending: false })
+                .limit(1);
+
+            if (!errBusq && encontrados && encontrados.length > 0) {
+                targetId = encontrados[0].id;
+                registroEditandoId = targetId;
+            }
+        }
+
+        if (!targetId) return;
+
+        const calc = calcularCalculadosFormulario();
+        const codigosTmData = parosCapturados.map(p => ({
+            codigo: p.codigo,
+            tiempo: p.tiempo
+        }));
+        const descArray = parosCapturados.map(p => p.descripcion).join(', ');
+        const sumaTiemposTm = parseFloat(parosCapturados.reduce((acc, p) => acc + p.tiempo, 0).toFixed(2));
+
+        const datosActualizados = {
+            maquinado: parseFloat(document.getElementById('maquinado').value) || 0,
+            scrap: parseFloat(document.getElementById('scrap').value) || 0,
+            total_ok: parseFloat(document.getElementById('totalOk').value) || 0,
+            tiempo_muerto: parseFloat(document.getElementById('tmTotal').value) || 0,
+            tiempo_planificado: parseFloat(document.getElementById('tmPlanificado').value) || 0,
+            tiempo_no_planificado: parseFloat(document.getElementById('tmNoPlanificado').value) || 0,
+            tiempo_ciclo: parseFloat(document.getElementById('tiempoCiclo').value) || 0,
+            availability: parseFloat((calc.availability * 100).toFixed(2)),
+            performance: parseFloat((calc.performance * 100).toFixed(2)),
+            quality: parseFloat((calc.quality * 100).toFixed(2)),
+            oee: parseFloat((calc.oee * 100).toFixed(2)),
+            codigos_tm: codigosTmData,
+            time_tm: sumaTiemposTm,
+            desc_tm: descArray
+        };
+
+        const { error } = await db
+            .from('registros_oee')
+            .update(datosActualizados)
+            .eq('id', targetId);
+
+        if (error) {
+            console.error('Error actualizando registro en Supabase:', error);
+            alert('Error al actualizar el registro en Supabase: ' + error.message);
+            return;
+        }
+
+        cargarDatosMes();
+    }
+
+    function calcularCalculadosFormulario() {
+        const maquinado = parseFloat(document.getElementById('maquinado').value) || 0;
+        const scrap = parseFloat(document.getElementById('scrap').value) || 0;
+        const tiempoCicloSeg = parseFloat(document.getElementById('tiempoCiclo').value) || 0;
+
+        const totalOk = Math.max(0, maquinado - scrap);
+        document.getElementById('totalOk').value = totalOk;
+
+        let tmTotal = 0;
+        let tmPlanificado = 0;
+
+        parosCapturados.forEach(p => {
+            tmTotal += p.tiempo;
+            if (p.planificado) tmPlanificado += p.tiempo;
+        });
+
+        const tmNoPlanificado = tmTotal - tmPlanificado;
+
+        document.getElementById('tmTotal').value = tmTotal.toFixed(2);
+        document.getElementById('tmPlanificado').value = tmPlanificado.toFixed(2);
+        document.getElementById('tmNoPlanificado').value = tmNoPlanificado.toFixed(2);
+
+        const tiempoPlanificadoProd = JORNADA_MINUTOS - tmPlanificado;
+        const tiempoOperativo = tiempoPlanificadoProd - tmNoPlanificado;
+
+        const availability = tiempoPlanificadoProd > 0 ? Math.min(1, Math.max(0, tiempoOperativo / tiempoPlanificadoProd)) : 0;
+        
+        const tiempoCicloMin = tiempoCicloSeg / 60;
+        const tiempoProducidoMin = maquinado * tiempoCicloMin;
+        const performance = tiempoOperativo > 0 ? Math.min(1, Math.max(0, tiempoProducidoMin / tiempoOperativo)) : 0;
+        
+        const quality = maquinado > 0 ? Math.min(1, Math.max(0, totalOk / maquinado)) : 0;
+        const oee = availability * performance * quality;
+
+        document.getElementById('calcAvail').value = (availability * 100).toFixed(2) + '%';
+        document.getElementById('calcPerf').value = (performance * 100).toFixed(2) + '%';
+        document.getElementById('calcQual').value = (quality * 100).toFixed(2) + '%';
+        document.getElementById('calcOee').value = (oee * 100).toFixed(2) + '%';
+
+        return { availability, performance, quality, oee };
+    }
+
+    async function guardarRegistro(e) {
+        e.preventDefault();
+
+        const calc = calcularCalculadosFormulario();
+
+        const codigosTmData = parosCapturados.map(p => ({
+            codigo: p.codigo,
+            tiempo: p.tiempo
+        }));
+
+        const descArray = parosCapturados.map(p => p.descripcion).join(', ');
+        const sumaTiemposTm = parosCapturados.reduce((acc, p) => acc + p.tiempo, 0);
+
+        const registro = {
+            fecha: document.getElementById('fecha').value,
+            shift: document.getElementById('shift').value,
+            cell: document.getElementById('cell').value,
+            model: document.getElementById('model').value,
+            maquinado: parseFloat(document.getElementById('maquinado').value),
+            scrap: parseFloat(document.getElementById('scrap').value),
+            total_ok: parseFloat(document.getElementById('totalOk').value),
+            tiempo_muerto: parseFloat(document.getElementById('tmTotal').value),
+            tiempo_planificado: parseFloat(document.getElementById('tmPlanificado').value),
+            tiempo_no_planificado: parseFloat(document.getElementById('tmNoPlanificado').value),
+            tiempo_ciclo: parseFloat(document.getElementById('tiempoCiclo').value),
+            availability: parseFloat((calc.availability * 100).toFixed(2)),
+            performance: parseFloat((calc.performance * 100).toFixed(2)),
+            quality: parseFloat((calc.quality * 100).toFixed(2)),
+            oee: parseFloat((calc.oee * 100).toFixed(2)),
+            codigos_tm: codigosTmData,
+            time_tm: sumaTiemposTm,
+            desc_tm: descArray
+        };
+
+        abrirModalConfirmacionGuardado(registro, Boolean(registroEditandoId));
+    }
+
+    async function confirmarGuardadoEnSupabase() {
+        if (!registroPendienteGuardar) return;
+
+        const registro = registroPendienteGuardar;
+        const esEdicion = esEdicionPendiente;
+        const idEdicionActual = registroEditandoId;
+
+        const btnOk = document.getElementById('btnOkGuardado');
+        const btnCancel = document.getElementById('btnCancelarGuardado');
+        if (btnOk) btnOk.disabled = true;
+        if (btnCancel) btnCancel.disabled = true;
+
+        let error = null;
+
+        if (esEdicion && idEdicionActual) {
+            const res = await db
+                .from('registros_oee')
+                .update(registro)
+                .eq('id', idEdicionActual);
+            error = res.error;
+        } else {
+            const res = await db
+                .from('registros_oee')
+                .insert([registro]);
+            error = res.error;
+        }
+
+        if (btnOk) btnOk.disabled = false;
+        if (btnCancel) btnCancel.disabled = false;
+
+        if (error) {
+            console.error(error);
+            cancelarGuardadoModal();
+            mostrarToastPropio('Error guardando en Supabase: ' + error.message, true);
+            return;
+        }
+
+        const mensajeExito = esEdicion ? 'Registro actualizado correctamente' : 'Registro guardado correctamente';
+        cancelarGuardadoModal();
+        mostrarToastPropio(mensajeExito, false);
+
+        const fechaPrev = document.getElementById('fecha').value;
+        const shiftPrev = document.getElementById('shift').value;
+        
+        document.getElementById('oeeForm').reset();
+        
+        document.getElementById('fecha').value = fechaPrev;
+        document.getElementById('shift').value = shiftPrev;
+        registroEditandoId = null;
+        parosCapturados = [];
+        validarEstadoCodigoParo();
+        renderizarParosTemporales();
+        calcularCalculadosFormulario();
+
+        cargarDatosMes();
+    }
+
+    async function cargarDatosMes() {
+        const mesSeleccionado = document.getElementById('filtroMes').value;
+        if (!mesSeleccionado) return;
+
+        const primerDia = `${mesSeleccionado}-01`;
+        const partes = mesSeleccionado.split('-');
+        const ultimoDia = new Date(partes[0], partes[1], 0).getDate();
+        const fechaFin = `${mesSeleccionado}-${String(ultimoDia).padStart(2, '0')}`;
+        const fechaDiaAnterior = obtenerFechaDiaAnteriorLocal();
+
+        const [resMes, resDiaAnterior] = await Promise.all([
+            db
+                .from('registros_oee')
+                .select('*')
+                .gte('fecha', primerDia)
+                .lte('fecha', fechaFin)
+                .order('id', { ascending: true }),
+            db
+                .from('registros_oee')
+                .select('*')
+                .eq('fecha', fechaDiaAnterior)
+                .order('id', { ascending: true })
+        ]);
+
+        if (resMes.error) {
+            console.error(resMes.error);
+            return;
+        }
+
+        if (resDiaAnterior.error) {
+            console.error(resDiaAnterior.error);
+            return;
+        }
+
+        renderizarTablaRegistros(resDiaAnterior.data || [], fechaDiaAnterior);
+        calcularKpisMes(resMes.data || []);
+    }
+
+    function actualizarEstadoBotonSeleccion() {
+        const btn = document.getElementById('btnSeleccionarRegistros');
+        if (!btn) return;
+
+        btn.classList.remove('activo', 'eliminar-modo');
+
+        if (!modoSeleccionRegistros) {
+            btn.textContent = 'Seleccionar';
+            return;
+        }
+
+        if (idsSeleccionadosRegistros.size > 0) {
+            btn.textContent = 'Eliminar';
+            btn.classList.add('eliminar-modo');
+        } else {
+            btn.textContent = 'Seleccionar';
+            btn.classList.add('activo');
+        }
+    }
+
+    async function manejarBotonSeleccionEliminar() {
+        if (!modoSeleccionRegistros) {
+            modoSeleccionRegistros = true;
+            idsSeleccionadosRegistros.clear();
+            actualizarEstadoBotonSeleccion();
+            actualizarVisualFilasSeleccionadas();
+            return;
+        }
+
+        if (idsSeleccionadosRegistros.size === 0) {
+            modoSeleccionRegistros = false;
+            actualizarEstadoBotonSeleccion();
+            actualizarVisualFilasSeleccionadas();
+            return;
+        }
+
+        const idsAEliminar = Array.from(idsSeleccionadosRegistros);
+        const { error } = await db
+            .from('registros_oee')
+            .delete()
+            .in('id', idsAEliminar);
+
+        if (error) {
+            console.error('Error al eliminar registros en Supabase:', error);
+            alert('Error al eliminar los registros: ' + error.message);
+            return;
+        }
+
+        if (registroEditandoId && idsAEliminar.includes(registroEditandoId)) {
+            registroEditandoId = null;
+        }
+
+        modoSeleccionRegistros = false;
+        idsSeleccionadosRegistros.clear();
+        actualizarEstadoBotonSeleccion();
+        await cargarDatosMes();
+    }
+
+    function actualizarVisualFilasSeleccionadas() {
+        const filas = document.querySelectorAll('#tablaRegistrosBody tr[data-reg-id]');
+        filas.forEach(tr => {
+            const rawId = tr.getAttribute('data-reg-id');
+            const numId = Number(rawId);
+            const matchId = !Number.isNaN(numId) && idsSeleccionadosRegistros.has(numId) ? numId : rawId;
+            const estaSeleccionada = modoSeleccionRegistros && idsSeleccionadosRegistros.has(matchId);
+
+            tr.classList.toggle('fila-seleccionable', modoSeleccionRegistros);
+            tr.classList.toggle('fila-seleccionada', estaSeleccionada);
+
+            if (modoSeleccionRegistros) {
+                tr.title = estaSeleccionada ? 'Clic para desmarcar este registro' : 'Clic para seleccionar este registro';
+            } else {
+                tr.title = 'Doble clic para cargar y editar este registro';
+            }
+        });
+    }
+
+    function alternarSeleccionFilaRegistro(regId) {
+        if (!modoSeleccionRegistros || regId === undefined || regId === null || regId === '') return;
+
+        const numId = Number(regId);
+        const claveId = !Number.isNaN(numId) && String(numId) === String(regId) ? numId : regId;
+
+        if (idsSeleccionadosRegistros.has(claveId)) {
+            idsSeleccionadosRegistros.delete(claveId);
+        } else {
+            idsSeleccionadosRegistros.add(claveId);
+        }
+
+        actualizarVisualFilasSeleccionadas();
+        actualizarEstadoBotonSeleccion();
+    }
+
+    function cargarRegistroEnFormularioParaEdicion(reg) {
+        registroEditandoId = reg.id;
+        document.getElementById('fecha').value = reg.fecha || '';
+        document.getElementById('shift').value = reg.shift || '';
+        document.getElementById('cell').value = reg.cell || '';
+        document.getElementById('model').value = reg.model || '';
+        document.getElementById('maquinado').value = reg.maquinado ?? 0;
+        document.getElementById('scrap').value = reg.scrap ?? 0;
+        document.getElementById('tiempoCiclo').value = reg.tiempo_ciclo ?? 48;
+
+        parosCapturados = [];
+        if (Array.isArray(reg.codigos_tm)) {
+            reg.codigos_tm.forEach(item => {
+                if (!item || !item.codigo) return;
+                const detalle = obtenerDetalleCodigoCatalogo(item.codigo);
+                parosCapturados.push({
+                    codigo: detalle.codigo,
+                    descripcion: detalle.descripcion,
+                    tiempo: parseFloat(item.tiempo) || 0,
+                    planificado: detalle.planificado
+                });
+            });
+        }
+
+        renderizarParosTemporales();
+        calcularCalculadosFormulario();
+        document.getElementById('oeeForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function renderizarTablaRegistros(registros, fechaDiaAnterior = '') {
+        const theadTr = document.getElementById('tablaRegistrosHead');
+        const tbody = document.getElementById('tablaRegistrosBody');
+        
+        theadTr.innerHTML = '';
+        tbody.innerHTML = '';
+
+        const columnasFijas = [
+            'ID', 'Fecha', 'Shift', 'Cell', 'Model', 'Maquinado', 'Scrap', 
+            'Total OK', 'T. Muerto', 'T. Plan.', 'T. No Plan.', 'T. Ciclo (s)', 
+            'Avail.', 'Perf.', 'Qual.', 'OEE'
+        ];
+
+        let codigosUnicosSet = new Set();
+        registros.forEach(reg => {
+            if (reg.codigos_tm && Array.isArray(reg.codigos_tm)) {
+                reg.codigos_tm.forEach(item => {
+                    if (item.codigo) codigosUnicosSet.add(item.codigo);
+                });
+            }
+        });
+        const codigosUnicos = Array.from(codigosUnicosSet).sort();
+
+        let headHtml = '';
+        columnasFijas.forEach(col => {
+            headHtml += `<th>${col}</th>`;
+        });
+        codigosUnicos.forEach(codigo => {
+            headHtml += `<th>${codigo}</th>`;
+        });
+        theadTr.innerHTML = headHtml;
+
+        if (registros.length === 0) {
+            const totalCols = columnasFijas.length + codigosUnicos.length;
+            const mensajeVacio = fechaDiaAnterior
+                ? `No hay registros para el día anterior (${fechaDiaAnterior}).`
+                : 'No hay registros para el día anterior.';
+            tbody.innerHTML = `<tr><td colspan="${totalCols}" style="text-align:center; padding: 20px; color: var(--text-muted);">${mensajeVacio}</td></tr>`;
+            return;
+        }
+
+        registros.forEach(reg => {
+            let rowHtml = `
+                <td>${reg.id || '-'}</td>
+                <td>${reg.fecha}</td>
+                <td>${reg.shift}</td>
+                <td>${reg.cell}</td>
+                <td>${reg.model}</td>
+                <td>${reg.maquinado}</td>
+                <td>${reg.scrap}</td>
+                <td>${reg.total_ok}</td>
+                <td>${reg.tiempo_muerto} min</td>
+                <td>${reg.tiempo_planificado} min</td>
+                <td>${reg.tiempo_no_planificado} min</td>
+                <td>${reg.tiempo_ciclo} s</td>
+                <td>${reg.availability}%</td>
+                <td>${reg.performance}%</td>
+                <td>${reg.quality}%</td>
+                <td class="tag-oee">${reg.oee}%</td>
+            `;
+
+            let tiemposPorCodigo = {};
+            if (reg.codigos_tm && Array.isArray(reg.codigos_tm)) {
+                reg.codigos_tm.forEach(item => {
+                    if (item.codigo) {
+                        tiemposPorCodigo[item.codigo] = item.tiempo;
+                    }
+                });
+            }
+
+            codigosUnicos.forEach(codigo => {
+                const tiempoVal = tiemposPorCodigo[codigo] !== undefined ? tiemposPorCodigo[codigo] : '';
+                rowHtml += `<td>${tiempoVal}</td>`;
+            });
+
+            const tr = document.createElement('tr');
+            if (reg.id !== undefined && reg.id !== null) {
+                tr.setAttribute('data-reg-id', reg.id);
+            }
+            tr.title = modoSeleccionRegistros ? 'Clic para seleccionar este registro' : 'Doble clic para cargar y editar este registro';
+            tr.style.cursor = 'pointer';
+            tr.innerHTML = rowHtml;
+            tr.addEventListener('click', () => {
+                if (modoSeleccionRegistros && reg.id !== undefined && reg.id !== null) {
+                    alternarSeleccionFilaRegistro(reg.id);
+                }
+            });
+            tr.addEventListener('dblclick', () => {
+                if (!modoSeleccionRegistros) {
+                    cargarRegistroEnFormularioParaEdicion(reg);
+                }
+            });
+            tbody.appendChild(tr);
+        });
+
+        actualizarVisualFilasSeleccionadas();
+        actualizarEstadoBotonSeleccion();
+    }
+
+    function calcularKpisMes(registros) {
+        if (registros.length === 0) {
+            document.getElementById('kpiOee').textContent = '0.0%';
+            document.getElementById('kpiAvail').textContent = '0.0%';
+            document.getElementById('kpiPerf').textContent = '0.0%';
+            document.getElementById('kpiQual').textContent = '0.0%';
+            return;
+        }
+
+        let sumAvail = 0;
+        let sumPerf = 0;
+        let sumQual = 0;
+        let sumOee = 0;
+
+        registros.forEach(r => {
+            sumAvail += parseFloat(r.availability) || 0;
+            sumPerf += parseFloat(r.performance) || 0;
+            sumQual += parseFloat(r.quality) || 0;
+            sumOee += parseFloat(r.oee) || 0;
+        });
+
+        const total = registros.length;
+        document.getElementById('kpiAvail').textContent = (sumAvail / total).toFixed(2) + '%';
+        document.getElementById('kpiPerf').textContent = (sumPerf / total).toFixed(2) + '%';
+        document.getElementById('kpiQual').textContent = (sumQual / total).toFixed(2) + '%';
+        document.getElementById('kpiOee').textContent = (sumOee / total).toFixed(2) + '%';
+    }
+
+    let ultimoResultadoDownTime = [];
+    let chartDownTimeCeldaInstance = null;
+
+    const pluginEtiquetasBarras = {
+        id: 'etiquetasBarrasArriba',
+        afterDatasetsDraw(chart) {
+            const { ctx } = chart;
+            const meta = chart.getDatasetMeta(0);
+            if (!meta || !meta.data) return;
+
+            ctx.save();
+            ctx.font = '700 11px Inter, sans-serif';
+            ctx.fillStyle = '#0f172a';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+
+            meta.data.forEach((bar, index) => {
+                const valor = chart.data.datasets[0].data[index];
+                if (valor === null || valor === undefined) return;
+                ctx.fillText(`${valor} min`, bar.x, bar.y - 5);
+            });
+
+            ctx.restore();
+        }
+    };
+
+    function actualizarGraficaDownTimeCelda(filas) {
+        const canvas = document.getElementById('graficaDownTimeCelda');
+        const emptyEl = document.getElementById('dtChartEmpty');
+        if (!canvas) return;
+
+        if (chartDownTimeCeldaInstance) {
+            chartDownTimeCeldaInstance.destroy();
+            chartDownTimeCeldaInstance = null;
+        }
+
+        if (!filas || filas.length === 0 || typeof Chart === 'undefined') {
+            if (emptyEl) emptyEl.style.display = 'flex';
+            return;
+        }
+
+        if (emptyEl) emptyEl.style.display = 'none';
+
+        const etiquetas = filas.map(r => r.codigo);
+        const valores = filas.map(r => r.tiempo);
+        const colores = filas.map(r => r.tipo === 'Planificado' ? '#0284c7' : '#ef4444');
+
+        chartDownTimeCeldaInstance = new Chart(canvas.getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: etiquetas,
+                datasets: [{
+                    label: 'Minutos',
+                    data: valores,
+                    backgroundColor: colores,
+                    borderRadius: 6,
+                    maxBarThickness: 42
+                }]
+            },
+            plugins: [pluginEtiquetasBarras],
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        callbacks: {
+                            title: (items) => {
+                                const idx = items[0].dataIndex;
+                                const row = filas[idx];
+                                return row ? `${row.codigo} - ${row.descripcion}` : '';
+                            },
+                            label: (ctx) => `Tiempo: ${ctx.parsed.y} min`
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        ticks: {
+                            color: '#475569',
+                            font: { weight: '700', size: 11 }
+                        }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        grace: '15%',
+                        grid: { color: '#f1f5f9' },
+                        ticks: {
+                            color: '#64748b',
+                            font: { size: 11 }
+                        },
+                        title: {
+                            display: true,
+                            text: 'Minutos',
+                            color: '#64748b',
+                            font: { size: 11, weight: '600' }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    async function actualizarTurnosDisponiblesPorFecha(fecha, turnoPreferido = '') {
+        const dtTurno = document.getElementById('dtFiltroTurno');
+        if (!dtTurno) return;
+
+        const valorPrevio = turnoPreferido || dtTurno.value;
+
+        if (!fecha) {
+            dtTurno.innerHTML = '<option value="TODOS">Todos</option>';
+            return;
+        }
+
+        const { data, error } = await db
+            .from('registros_oee')
+            .select('shift')
+            .eq('fecha', fecha);
+
+        if (error) {
+            console.error('Error cargando turnos por fecha:', error);
+            dtTurno.innerHTML = '<option value="TODOS">Todos</option>';
+            return;
+        }
+
+        const turnosUnicos = Array.from(
+            new Set(
+                (data || [])
+                    .map(r => (r.shift ? r.shift.toString().trim().toUpperCase() : ''))
+                    .filter(Boolean)
+            )
+        ).sort();
+
+        dtTurno.innerHTML = '';
+
+        if (turnosUnicos.length === 0) {
+            dtTurno.innerHTML = '<option value="TODOS">Sin turnos registrados</option>';
+            return;
+        }
+
+        if (turnosUnicos.length > 1) {
+            const optTodos = document.createElement('option');
+            optTodos.value = 'TODOS';
+            optTodos.textContent = 'Todos';
+            dtTurno.appendChild(optTodos);
+        }
+
+        turnosUnicos.forEach(turno => {
+            const opt = document.createElement('option');
+            opt.value = turno;
+            opt.textContent = turno;
+            dtTurno.appendChild(opt);
+        });
+
+        if (valorPrevio && turnosUnicos.includes(valorPrevio)) {
+            dtTurno.value = valorPrevio;
+        } else if (turnosUnicos.length === 1) {
+            dtTurno.value = turnosUnicos[0];
+        } else {
+            dtTurno.value = 'TODOS';
+        }
+    }
+
+    async function actualizarCeldasDisponiblesPorFechaYTurno(fecha, turno, celdaPreferida = '') {
+        const dtCelda = document.getElementById('dtFiltroCelda');
+        if (!dtCelda) return;
+
+        const valorPrevio = celdaPreferida || dtCelda.value;
+
+        if (!fecha) {
+            dtCelda.innerHTML = '<option value="">Seleccionar Celda...</option>';
+            return;
+        }
+
+        let query = db
+            .from('registros_oee')
+            .select('cell')
+            .eq('fecha', fecha);
+
+        if (turno && turno !== 'TODOS') {
+            query = query.eq('shift', turno);
+        }
+
+        const { data, error } = await query;
+
+        if (error) {
+            console.error('Error cargando celdas por fecha y turno:', error);
+            dtCelda.innerHTML = '<option value="">Error al cargar celdas</option>';
+            return;
+        }
+
+        const celdasUnicas = Array.from(
+            new Set(
+                (data || [])
+                    .map(r => (r.cell ? r.cell.toString().trim().toUpperCase() : ''))
+                    .filter(Boolean)
+            )
+        ).sort();
+
+        dtCelda.innerHTML = '';
+
+        if (celdasUnicas.length === 0) {
+            dtCelda.innerHTML = '<option value="">Sin celdas registradas</option>';
+            return;
+        }
+
+        const optDefault = document.createElement('option');
+        optDefault.value = '';
+        optDefault.textContent = 'Seleccionar Celda...';
+        dtCelda.appendChild(optDefault);
+
+        celdasUnicas.forEach(celda => {
+            const opt = document.createElement('option');
+            opt.value = celda;
+            opt.textContent = celda;
+            dtCelda.appendChild(opt);
+        });
+
+        if (valorPrevio && celdasUnicas.includes(valorPrevio)) {
+            dtCelda.value = valorPrevio;
+        } else if (celdasUnicas.length === 1) {
+            dtCelda.value = celdasUnicas[0];
+        } else {
+            dtCelda.value = '';
+        }
+    }
+
+    async function alCambiarFechaDownTimeCelda() {
+        const fecha = document.getElementById('dtFiltroFecha').value;
+        await actualizarTurnosDisponiblesPorFecha(fecha);
+        const turnoActual = document.getElementById('dtFiltroTurno').value;
+        await actualizarCeldasDisponiblesPorFechaYTurno(fecha, turnoActual);
+        await consultarDownTimeCelda();
+    }
+
+    async function alCambiarTurnoDownTimeCelda() {
+        const fecha = document.getElementById('dtFiltroFecha').value;
+        const turno = document.getElementById('dtFiltroTurno').value;
+        await actualizarCeldasDisponiblesPorFechaYTurno(fecha, turno);
+        await consultarDownTimeCelda();
+    }
+
+    async function alternarSeccionDownTimeCelda() {
+        const seccion = document.getElementById('seccionDownTimeCelda');
+        const contenedorOee = document.getElementById('contenidoPrincipalOee');
+        const authBox = document.getElementById('authCaptureDtBox');
+        const inputClave = document.getElementById('inputClaveCaptureDt');
+        const errorClave = document.getElementById('mensajeErrorClaveDt');
+
+        if (!seccion) return;
+ 
+        if (contenedorOee) contenedorOee.classList.remove('visible');
+        if (authBox) authBox.classList.remove('open');
+        if (inputClave) inputClave.value = '';
+        if (errorClave) errorClave.classList.remove('visible');
+
+        seccion.classList.add('open');
+
+        const fechaAyer = obtenerFechaDiaAnteriorLocal();
+        const dtFecha = document.getElementById('dtFiltroFecha');
+        const dtCelda = document.getElementById('dtFiltroCelda');
+        const tbody = document.getElementById('tablaDownTimeCeldaBody');
+        const estadoEl = document.getElementById('dtEstadoConsulta');
+        const totalEl = document.getElementById('dtTotalMinutos');
+
+        if (dtFecha) dtFecha.value = fechaAyer;
+        if (dtCelda) dtCelda.value = '';
+
+        ultimoResultadoDownTime = [];
+        if (totalEl) totalEl.textContent = 'Total: 0 min';
+        if (estadoEl) estadoEl.textContent = 'Selecciona fecha y celda para consultar tiempos muertos.';
+        if (tbody) {
+            tbody.innerHTML = `<tr><td colspan="3" style="text-align: center; color: var(--text-muted); padding: 20px;">Selecciona fecha y celda para consultar.</td></tr>`;
+        }
+
+        await actualizarTurnosDisponiblesPorFecha(fechaAyer);
+        const turnoActual = document.getElementById('dtFiltroTurno').value;
+        await actualizarCeldasDisponiblesPorFechaYTurno(fechaAyer, turnoActual);
+        if (document.getElementById('dtFiltroCelda').value) {
+            await consultarDownTimeCelda();
+        } else {
+            actualizarGraficaDownTimeCelda([]);
+        }
+    }
+
+    function cerrarSeccionDownTimeCelda() {
+        const seccion = document.getElementById('seccionDownTimeCelda');
+        if (seccion) {
+            seccion.classList.remove('open');
+        }
+    }
+
+    function buscarInfoCatalogoPorCodigo(codigo) {
+        const codUpper = codigo.toString().trim().toUpperCase();
+        const match = catalogoCodetime.find(item =>
+            item.codigo && item.codigo.toString().trim().toUpperCase() === codUpper
+        );
+        if (!match) {
+            return { descripcion: 'Sin descripción', tipo: 'No Planificado' };
+        }
+        const plan = match.tprogram === true || match.tprogram === 'true' || match.tprogram === 1;
+        return {
+            descripcion: match.descripcion ? match.descripcion.toString().trim() : 'Sin descripción',
+            tipo: plan ? 'Planificado' : 'No Planificado'
+        };
+    }
+
+    async function consultarDownTimeCelda() {
+        const fecha = document.getElementById('dtFiltroFecha').value;
+        const turno = document.getElementById('dtFiltroTurno').value;
+        const celda = document.getElementById('dtFiltroCelda').value;
+
+        const tbody = document.getElementById('tablaDownTimeCeldaBody');
+        const estadoEl = document.getElementById('dtEstadoConsulta');
+        const totalEl = document.getElementById('dtTotalMinutos');
+
+        ultimoResultadoDownTime = [];
+        totalEl.textContent = 'Total: 0 min';
+
+        if (!fecha || !celda) {
+            estadoEl.textContent = 'Selecciona fecha y celda para consultar tiempos muertos.';
+            tbody.innerHTML = `<tr><td colspan="3" style="text-align: center; color: var(--text-muted); padding: 20px;"></td></tr>`;
+            actualizarGraficaDownTimeCelda([]);
+            return;
+        }
+
+        estadoEl.textContent = 'Consultando tiempos muertos...';
+        tbody.innerHTML = `<tr><td colspan="3" style="text-align: center; color: var(--text-muted); padding: 20px;">Cargando...</td></tr>`;
+
+        let query = db
+            .from('registros_oee')
+            .select('fecha, shift, cell, codigos_tm')
+            .eq('fecha', fecha)
+            .eq('cell', celda);
+
+        if (turno && turno !== 'TODOS') {
+            query = query.eq('shift', turno);
+        }
+
+        const { data, error } = await query;
+
+        if (error) {
+            console.error('Error consultando down time por celda:', error);
+            estadoEl.textContent = 'Error al consultar datos.';
+            tbody.innerHTML = `<tr><td colspan="3" style="text-align: center; color: var(--accent-red); padding: 20px;">Error al consultar: ${error.message}</td></tr>`;
+            actualizarGraficaDownTimeCelda([]);
+            return;
+        }
+
+        const agrupado = new Map();
+        let totalMinutos = 0;
+
+        (data || []).forEach(reg => {
+            if (!Array.isArray(reg.codigos_tm)) return;
+            reg.codigos_tm.forEach(item => {
+                if (!item || !item.codigo) return;
+                const codigo = item.codigo.toString().trim().toUpperCase();
+                const tiempo = parseFloat(item.tiempo) || 0;
+                if (!codigo || tiempo <= 0) return;
+
+                totalMinutos += tiempo;
+
+                if (agrupado.has(codigo)) {
+                    const actual = agrupado.get(codigo);
+                    actual.tiempo = parseFloat((actual.tiempo + tiempo).toFixed(2));
+                } else {
+                    const infoCat = buscarInfoCatalogoPorCodigo(codigo);
+                    agrupado.set(codigo, {
+                        codigo,
+                        descripcion: infoCat.descripcion,
+                        tipo: infoCat.tipo,
+                        tiempo: parseFloat(tiempo.toFixed(2))
+                    });
+                }
+            });
+        });
+
+        const filasOrdenadas = Array.from(agrupado.values()).sort((a, b) => b.tiempo - a.tiempo);
+        ultimoResultadoDownTime = filasOrdenadas;
+        totalEl.textContent = `Total: ${parseFloat(totalMinutos.toFixed(2))} min`;
+
+        const textoTurno = turno === 'TODOS' ? 'Todos los turnos' : `Turno ${turno}`;
+        estadoEl.textContent = `${celda} · ${fecha} · ${textoTurno} (${filasOrdenadas.length} código${filasOrdenadas.length === 1 ? '' : 's'})`;
+
+        if (filasOrdenadas.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="3" style="text-align: center; color: var(--text-muted); padding: 20px;">No hay tiempos muertos registrados para esa selección.</td></tr>`;
+            actualizarGraficaDownTimeCelda([]);
+            return;
+        }
+
+        tbody.innerHTML = filasOrdenadas.map(row => `
+            <tr>
+                <td><strong>${escaparHTML(row.codigo)}</strong></td>
+                <td>${escaparHTML(row.descripcion)}</td>
+                <td class="num-col"><strong>${row.tiempo}</strong></td>
+            </tr>
+        `).join('');
+
+        actualizarGraficaDownTimeCelda(filasOrdenadas);
+    }
+
+    function exportarDownTimeCeldaExcel() {
+        if (!ultimoResultadoDownTime || ultimoResultadoDownTime.length === 0) {
+            alert('No hay datos de Down Time por Celda para exportar.');
+            return;
+        }
+
+        if (typeof XLSX === 'undefined') {
+            alert('No se pudo cargar la librería de Excel.');
+            return;
+        }
+
+        const fecha = document.getElementById('dtFiltroFecha').value || 'Fecha';
+        const turno = document.getElementById('dtFiltroTurno').value || 'TODOS';
+        const celda = document.getElementById('dtFiltroCelda').value || 'Celda';
+
+        const datosExcel = ultimoResultadoDownTime.map(r => ({
+            FECHA: fecha,
+            TURNO: turno,
+            CELDA: celda,
+            CODIGO: r.codigo,
+            DESCRIPCION: r.descripcion,
+            TIPO: r.tipo,
+            TIME: r.tiempo
+        }));
+
+        const hoja = XLSX.utils.json_to_sheet(datosExcel);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, hoja, 'DownTime_Celda');
+        XLSX.writeFile(wb, `DownTime_${celda}_${fecha}_Turno_${turno}.xlsx`);
+    }
+
+    let filasReporteDtModalActual = [];
+
+    function inicializarOpcionesReporteDownTime() {
+        const listaCeldas = document.getElementById('listaRepCeldas');
+        if (listaCeldas) {
+            listaCeldas.innerHTML = '';
+            for (let i = 1; i <= 36; i++) {
+                if (i === 31 || i === 32) continue;
+                const celda = 'C' + String(i).padStart(2, '0');
+                const label = document.createElement('label');
+                label.className = 'dt-multi-item';
+                label.setAttribute('data-search', celda.toLowerCase());
+                label.innerHTML = `
+                    <input type="checkbox" value="${celda}" onchange="actualizarEtiquetasMultiReporte(); consultarReporteDownTimeModal();">
+                    <span>${celda}</span>
+                `;
+                listaCeldas.appendChild(label);
+            }
+        }
+
+        const listaCodigos = document.getElementById('listaRepCodigos');
+        if (listaCodigos) {
+            listaCodigos.innerHTML = '';
+            const codigosMap = new Map();
+            catalogoCodetime.forEach(item => {
+                if (!item || !item.codigo) return;
+                const cod = item.codigo.toString().trim().toUpperCase();
+                if (!cod || codigosMap.has(cod)) return;
+                const desc = item.descripcion ? item.descripcion.toString().trim() : '';
+                codigosMap.set(cod, desc);
+            });
+
+            const codigosOrdenados = Array.from(codigosMap.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+            codigosOrdenados.forEach(([cod, desc]) => {
+                const label = document.createElement('label');
+                label.className = 'dt-multi-item';
+                label.setAttribute('data-search', `${cod} ${desc}`.toLowerCase());
+                label.innerHTML = `
+                    <input type="checkbox" value="${cod}" onchange="actualizarEtiquetasMultiReporte(); consultarReporteDownTimeModal();">
+                    <span><strong>${cod}</strong>${desc ? ' - ' + desc : ''}</span>
+                `;
+                listaCodigos.appendChild(label);
+            });
+        }
+
+        actualizarEtiquetasMultiReporte();
+    }
+
+    function alternarMenuMultiReporte(menuId, event) {
+        if (event) event.stopPropagation();
+        const menu = document.getElementById(menuId);
+        if (!menu) return;
+
+        const otroMenuId = menuId === 'menuRepCeldas' ? 'menuRepCodigos' : 'menuRepCeldas';
+        const otroMenu = document.getElementById(otroMenuId);
+        if (otroMenu) otroMenu.classList.remove('open');
+
+        menu.classList.toggle('open');
+    }
+
+    function filtrarOpcionesMultiReporte(listaId, texto) {
+        const lista = document.getElementById(listaId);
+        if (!lista) return;
+        const q = (texto || '').trim().toLowerCase();
+        lista.querySelectorAll('.dt-multi-item').forEach(item => {
+            const dataSearch = item.getAttribute('data-search') || '';
+            item.style.display = dataSearch.includes(q) ? 'flex' : 'none';
+        });
+    }
+
+    function seleccionarTodasOpcionesReporte(tipo, marcar) {
+        const listaId = tipo === 'celda' ? 'listaRepCeldas' : 'listaRepCodigos';
+        const lista = document.getElementById(listaId);
+        if (!lista) return;
+
+        lista.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+            if (cb.closest('.dt-multi-item').style.display !== 'none') {
+                cb.checked = marcar;
+            }
+        });
+
+        actualizarEtiquetasMultiReporte();
+        consultarReporteDownTimeModal();
+    }
+
+    function obtenerSeleccionadosMultiReporte(listaId) {
+        const lista = document.getElementById(listaId);
+        if (!lista) return [];
+        return Array.from(lista.querySelectorAll('input[type="checkbox"]:checked')).map(cb => cb.value);
+    }
+
+    function actualizarEtiquetasMultiReporte() {
+        const celdasSel = obtenerSeleccionadosMultiReporte('listaRepCeldas');
+        const textoCeldas = document.getElementById('textoRepCeldas');
+        if (textoCeldas) {
+            if (celdasSel.length === 0) {
+                textoCeldas.textContent = 'Todas las celdas';
+            } else if (celdasSel.length <= 3) {
+                textoCeldas.textContent = celdasSel.join(', ');
+            } else {
+                textoCeldas.textContent = `${celdasSel.length} celdas seleccionadas`;
+            }
+        }
+
+        const codigosSel = obtenerSeleccionadosMultiReporte('listaRepCodigos');
+        const textoCodigos = document.getElementById('textoRepCodigos');
+        if (textoCodigos) {
+            if (codigosSel.length === 0) {
+                textoCodigos.textContent = 'Todos los códigos';
+            } else if (codigosSel.length <= 2) {
+                textoCodigos.textContent = codigosSel.join(', ');
+            } else {
+                textoCodigos.textContent = `${codigosSel.length} códigos seleccionados`;
+            }
+        }
+    }
+
+    function alCambiarFiltroFechaReporte(origen) {
+        const inputExacta = document.getElementById('repDtFechaExacta');
+        const inputInicio = document.getElementById('repDtFechaInicio');
+        const inputFin = document.getElementById('repDtFechaFin');
+        const inputMes = document.getElementById('repDtMes');
+
+        if (origen === 'exacta' && inputExacta.value) {
+            inputInicio.value = '';
+            inputFin.value = '';
+            inputMes.value = '';
+        } else if (origen === 'rango' && (inputInicio.value || inputFin.value)) {
+            inputExacta.value = '';
+            inputMes.value = '';
+        } else if (origen === 'mes' && inputMes.value) {
+            inputExacta.value = '';
+            inputInicio.value = '';
+            inputFin.value = '';
+        }
+
+        consultarReporteDownTimeModal();
+    }
+
+    function limpiarFiltrosReporteDownTime() {
+        document.getElementById('repDtFechaExacta').value = '';
+        document.getElementById('repDtFechaInicio').value = '';
+        document.getElementById('repDtFechaFin').value = '';
+        document.getElementById('repDtMes').value = '';
+
+        ['listaRepCeldas', 'listaRepCodigos'].forEach(id => {
+            const lista = document.getElementById(id);
+            if (!lista) return;
+            lista.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
+        });
+
+        actualizarEtiquetasMultiReporte();
+        consultarReporteDownTimeModal();
+    }
+
+    async function abrirModalReporteDownTime() {
+        const modal = document.getElementById('modalReporteDownTime');
+        if (!modal) return;
+
+        const fechaActual = document.getElementById('dtFiltroFecha').value;
+        const celdaActual = document.getElementById('dtFiltroCelda').value;
+        const mesActual = document.getElementById('filtroMes').value;
+
+        const inputExacta = document.getElementById('repDtFechaExacta');
+        const inputInicio = document.getElementById('repDtFechaInicio');
+        const inputFin = document.getElementById('repDtFechaFin');
+        const inputMes = document.getElementById('repDtMes');
+
+        if (!inputExacta.value && !inputInicio.value && !inputFin.value && !inputMes.value) {
+            if (fechaActual) {
+                inputExacta.value = fechaActual;
+            } else if (mesActual) {
+                inputMes.value = mesActual;
+            }
+        }
+
+        if (celdaActual && obtenerSeleccionadosMultiReporte('listaRepCeldas').length === 0) {
+            const cbCelda = document.querySelector(`#listaRepCeldas input[value="${celdaActual}"]`);
+            if (cbCelda) cbCelda.checked = true;
+            actualizarEtiquetasMultiReporte();
+        }
+
+        modal.classList.add('open');
+        await consultarReporteDownTimeModal();
+    }
+
+    function cerrarModalReporteDownTime() {
+        const modal = document.getElementById('modalReporteDownTime');
+        if (modal) modal.classList.remove('open');
+        const menuCeldas = document.getElementById('menuRepCeldas');
+        const menuCodigos = document.getElementById('menuRepCodigos');
+        if (menuCeldas) menuCeldas.classList.remove('open');
+        if (menuCodigos) menuCodigos.classList.remove('open');
+    }
+
+    function cerrarModalReporteDtFondo(e) {
+        if (e.target && e.target.id === 'modalReporteDownTime') {
+            cerrarModalReporteDownTime();
+        }
+    }
+
+    async function consultarReporteDownTimeModal() {
+        const fechaExacta = document.getElementById('repDtFechaExacta').value;
+        const fechaInicio = document.getElementById('repDtFechaInicio').value;
+        const fechaFin = document.getElementById('repDtFechaFin').value;
+        const mes = document.getElementById('repDtMes').value;
+        const celdasSel = obtenerSeleccionadosMultiReporte('listaRepCeldas');
+        const codigosSel = obtenerSeleccionadosMultiReporte('listaRepCodigos');
+
+        const tbody = document.getElementById('tablaReporteDtModalBody');
+        const estadoEl = document.getElementById('repDtEstado');
+        const totalEl = document.getElementById('repDtTotalMinutos');
+
+        filasReporteDtModalActual = [];
+        totalEl.textContent = 'Total: 0 min';
+        estadoEl.textContent = 'Consultando registros...';
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 24px;">Cargando datos...</td></tr>`;
+
+        let query = db
+            .from('registros_oee')
+            .select('fecha, shift, cell, model, codigos_tm')
+            .order('fecha', { ascending: false })
+            .order('cell', { ascending: true });
+
+        if (fechaExacta) {
+            query = query.eq('fecha', fechaExacta);
+        } else if (fechaInicio || fechaFin) {
+            if (fechaInicio) query = query.gte('fecha', fechaInicio);
+            if (fechaFin) query = query.lte('fecha', fechaFin);
+        } else if (mes) {
+            const primerDia = `${mes}-01`;
+            const partes = mes.split('-');
+            const ultimoDia = new Date(partes[0], partes[1], 0).getDate();
+            const finMes = `${mes}-${String(ultimoDia).padStart(2, '0')}`;
+            query = query.gte('fecha', primerDia).lte('fecha', finMes);
+        } else {
+            query = query.limit(2000);
+        }
+
+        if (celdasSel.length > 0) {
+            query = query.in('cell', celdasSel);
+        }
+
+        const { data, error } = await query;
+
+        if (error) {
+            console.error('Error en consulta de reporte Down Time:', error);
+            estadoEl.textContent = 'Error al consultar los datos.';
+            tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--accent-red); padding: 24px;">Error: ${error.message}</td></tr>`;
+            return;
+        }
+
+        const setCodigos = new Set(codigosSel);
+        const filasDetalle = [];
+        let sumaTotal = 0;
+
+        (data || []).forEach(reg => {
+            if (!Array.isArray(reg.codigos_tm)) return;
+            reg.codigos_tm.forEach(item => {
+                if (!item || !item.codigo) return;
+                const codigo = item.codigo.toString().trim().toUpperCase();
+                const tiempo = parseFloat(item.tiempo) || 0;
+                if (!codigo || tiempo <= 0) return;
+
+                if (setCodigos.size > 0 && !setCodigos.has(codigo)) return;
+
+                const infoCat = buscarInfoCatalogoPorCodigo(codigo);
+                const tiempoRedondeado = parseFloat(tiempo.toFixed(2));
+                sumaTotal += tiempoRedondeado;
+
+                filasDetalle.push({
+                    fecha: reg.fecha || '',
+                    turno: reg.shift || '',
+                    celda: reg.cell || '',
+                    modelo: reg.model || '',
+                    codigo,
+                    descripcion: infoCat.descripcion,
+                    tipo: infoCat.tipo,
+                    tiempo: tiempoRedondeado
+                });
+            });
+        });
+
+        filasReporteDtModalActual = filasDetalle;
+        totalEl.textContent = `Total: ${parseFloat(sumaTotal.toFixed(2))} min`;
+        estadoEl.textContent = `${filasDetalle.length} registro${filasDetalle.length === 1 ? '' : 's'} encontrado${filasDetalle.length === 1 ? '' : 's'}`;
+
+        if (filasDetalle.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 24px;">No se encontraron tiempos muertos con los filtros seleccionados.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = filasDetalle.map(r => `
+            <tr>
+                <td>${escaparHTML(r.fecha)}</td>
+                <td>${escaparHTML(r.turno)}</td>
+                <td><strong>${escaparHTML(r.celda)}</strong></td>
+                <td>${escaparHTML(r.modelo)}</td>
+                <td><strong>${escaparHTML(r.codigo)}</strong></td>
+                <td>${escaparHTML(r.descripcion)}</td>
+                <td class="num-col"><strong>${r.tiempo}</strong></td>
+            </tr>
+        `).join('');
+    }
+
+    function exportarReporteDownTimeModalExcel() {
+        if (!filasReporteDtModalActual || filasReporteDtModalActual.length === 0) {
+            alert('No hay datos filtrados para exportar a Excel.');
+            return;
+        }
+
+        if (typeof XLSX === 'undefined') {
+            alert('No se pudo cargar la librería de Excel.');
+            return;
+        }
+
+        const datosExcel = filasReporteDtModalActual.map(r => ({
+            FECHA: r.fecha,
+            TURNO: r.turno,
+            CELDA: r.celda,
+            MODELO: r.modelo,
+            CODIGO: r.codigo,
+            DESCRIPCION: r.descripcion,
+            TIPO: r.tipo,
+            TIEMPO_MIN: r.tiempo
+        }));
+
+        const hoja = XLSX.utils.json_to_sheet(datosExcel);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, hoja, 'Reporte_DownTime');
+        const hoyStr = new Date().toISOString().slice(0, 10);
+        XLSX.writeFile(wb, `Reporte_DownTime_${hoyStr}.xlsx`);
+    }
+
+    function exportarExcel() {
+        const tabla = document.getElementById('tablaRegistros');
+        if (!tabla) {
+            alert('No se encontró la tabla de registros.');
+            return;
+        }
+
+        const filas = tabla.querySelectorAll('tbody tr');
+        if (filas.length === 0 || (filas.length === 1 && filas[0].querySelector('td[colspan]'))) {
+            alert('No hay registros para exportar del día anterior.');
+            return;
+        }
+
+        if (typeof XLSX === 'undefined') {
+            alert('No se pudo cargar la librería de Excel. Actualiza la página e inténtalo nuevamente.');
+            return;
+        }
+
+        const fechaDiaAnterior = obtenerFechaDiaAnteriorLocal();
+        const hoja = XLSX.utils.table_to_sheet(tabla, { raw: true });
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, hoja, 'Registros OEE');
+        XLSX.writeFile(wb, `Registros_OEE_${fechaDiaAnterior}.xlsx`);
+    }
+
+    document.addEventListener('contextmenu', function (event) {
+        event.preventDefault();
+    });
+
+</script>
+</body>
+</html>
